@@ -234,6 +234,23 @@ button:disabled { background: #555 !important; cursor: not-allowed; transform: n
 .modal-header h2 { margin-bottom: 0; }
 .modal-header .close-modal-btn { margin: 0; background: #8d99ae; }
 .shop-item, .almanac-item, .setting-item { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.1); padding: 15px; margin: 10px 0; border-radius: 10px; text-align: left; }
+/* Daily reward popup: a 3-column grid of day tiles (day 7, the free skin, spans the full width) */
+#daily-modal { max-width: 440px; }
+#daily-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 14px; }
+.daily-tile { position: relative; background: rgba(255,255,255,0.1); border: 3px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 10px 4px; min-height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 0.55rem; }
+.daily-tile.big { grid-column: span 3; }
+.daily-tile.claimed { opacity: 0.6; border-color: #2ecc71; }
+.daily-tile.available { border-color: #ffcf33; background: rgba(255,207,51,0.15); box-shadow: 0 0 10px rgba(255,207,51,0.5); }
+.daily-day { opacity: 0.7; font-size: 0.5rem; }
+.daily-art { position: relative; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; }
+.daily-art canvas { width: 48px; height: 48px; }
+.daily-tile.locked .daily-art > :not(.daily-lock) { opacity: 0.3; filter: grayscale(0.7); }
+.daily-lock { position: absolute; top: 50%; left: 50%; width: 30px; height: 30px; transform: translate(-50%, -50%); }
+.daily-check { position: absolute; top: 4px; right: 6px; color: #2ecc71; font-size: 0.8rem; }
+.daily-claim { background: #ffcf33; color: #000; padding: 7px 12px; font-size: 0.55rem; }
+#daily-clock { font-size: 0.6rem; line-height: 1.8; }
+#daily-clock span { color: #ffcf33; }
+#daily-msg { min-height: 1em; margin-top: 8px; font-size: 0.6rem; color: #2ecc71; }
 .skin-preview { width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0; }
 h2 { margin-bottom: 20px; }
 .setting-item input[type="range"] { width: 120px; cursor: pointer; }
@@ -592,6 +609,16 @@ h2 { margin-bottom: 20px; }
             <button class="close-modal-btn">Close</button>
         </div>
         <div id="shop-items"></div>
+    </div>
+    <!-- Daily reward popup, shown after the first run of each Eastern-time day -->
+    <div id="daily-modal" class="modal">
+        <div class="modal-header">
+            <h2>Daily Reward!</h2>
+            <button class="close-modal-btn">Close</button>
+        </div>
+        <div id="daily-grid"></div>
+        <div id="daily-clock">Next reward in <span id="daily-countdown">--:--:--</span><br><small style="opacity:0.6;">Resets at midnight Eastern</small></div>
+        <div id="daily-msg"></div>
     </div>
     <!-- Info tab opened from the bottom-right "?" corner icon during gameplay -->
     <div id="info-modal" class="modal">
@@ -4788,6 +4815,7 @@ byId('leave-game-btn').addEventListener('click', () => {
     resetGame();
     gameState = 'title';
     enterTown(false, lastRunSide);
+    maybeShowDailyReward();
 });
 byId('promo-code-btn').addEventListener('click', openPromoModal);
 byId('promo-redeem-btn').addEventListener('click', redeemPromoCode);
@@ -7764,6 +7792,136 @@ function triggerGameOver(reason) {
         byId('death-reason').innerText = `Killed by: ${enemyDB[reason].name}`;
         unlockAlmanacEntry(reason);
     }
+    if (reason !== 'story') maybeShowDailyReward();
+}
+// ===== Daily rewards =====
+// 7-day cycle: six coin payouts, then a free legendary (rare) skin that is picked at random for each week
+const DAILY_REWARDS = [250, 500, 250, 500, 250, 500, 'skin'];
+// Eastern wall-clock parts; the Intl timezone handles the EST/EDT switch automatically
+const dailyFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+// Returns the Eastern date string (YYYY-MM-DD) and seconds since Eastern midnight for a timestamp
+function dailyEastern(ms) {
+    let p = {};
+    dailyFmt.formatToParts(new Date(ms)).forEach(x => p[x.type] = x.value);
+    return { day: `${p.year}-${p.month}-${p.day}`, secs: (+p.hour % 24) * 3600 + (+p.minute) * 60 + (+p.second) };
+}
+// Milliseconds until the next Eastern midnight (converges in a few steps, even on 23h/25h DST days)
+function msUntilDailyReset(now) {
+    let today = dailyEastern(now).day;
+    let t = now - now % 1000 + (86400 - dailyEastern(now).secs) * 1000;
+    for (let i = 0; i < 3; i++) {
+        let e = dailyEastern(t);
+        if (e.day === today) t += (86400 - e.secs) * 1000;
+        else if (e.secs) t -= e.secs * 1000;
+        else break;
+    }
+    return t - now;
+}
+// Saved progress: dr_day = Eastern date of the last claim, dr_idx = days claimed this week, dr_skin = this week's skin id
+function dailyState() {
+    let today = dailyEastern(Date.now()).day;
+    let idx = parseInt(storage.get('dr_idx')) || 0;
+    let claimedToday = storage.get('dr_day') === today;
+    // A finished week starts over on the next day, with a fresh skin to be rolled
+    if (idx >= DAILY_REWARDS.length && !claimedToday) { idx = 0; storage.set('dr_idx', 0); storage.set('dr_skin', ''); }
+    return { today, idx, claimedToday };
+}
+// This week's free skin: rolled the first time the menu opens for the week (unowned gacha rares preferred), then stored
+function dailyWeekSkin() {
+    let pool = rareSkins.filter(s => !s.excludeFromGacha && isAchievementUnlocked(s.lockedBy));
+    let saved = pool.find(s => s.id === storage.get('dr_skin'));
+    if (saved) return saved;
+    let unowned = pool.filter(s => !(parseInt(storage.get('inv_' + s.id)) > 0));
+    let from = unowned.length ? unowned : pool;
+    let pick = from[Math.floor(Math.random() * from.length)];
+    storage.set('dr_skin', pick.id);
+    return pick;
+}
+let dailyTimer = null;
+let dailyRenderedKey = '';
+// Builds the seven reward tiles: claimed (check), today's (Claim button) or locked (lock icon)
+function renderDailyReward() {
+    let st = dailyState();
+    let skin = dailyWeekSkin();
+    dailyRenderedKey = st.today + '|' + st.idx + '|' + st.claimedToday;
+    let lockImg = `<img class="icon-img daily-lock" src="${iconDataURL('lock', 32)}" alt="Locked">`;
+    byId('daily-grid').innerHTML = DAILY_REWARDS.map((r, i) => {
+        let state = i < st.idx ? 'claimed' : (i === st.idx && !st.claimedToday ? 'available' : 'locked');
+        let isSkin = r === 'skin';
+        let art = isSkin ? '<canvas id="daily-skin-canvas" width="96" height="96"></canvas>' : `<img class="icon-img" style="width:36px;height:36px;" src="${iconDataURL('coin', 40)}" alt="">`;
+        let label = isSkin ? `${skin.name}<br>Legendary Slime` : `${r} Coins`;
+        return `<div class="daily-tile ${state}${isSkin ? ' big' : ''}">`
+            + (state === 'claimed' ? '<span class="daily-check">&#10003;</span>' : '')
+            + `<div class="daily-day">Day ${i + 1}</div>`
+            + `<div class="daily-art">${art}${state === 'locked' ? lockImg : ''}</div>`
+            + `<div class="daily-label">${label}</div>`
+            + (state === 'available' ? '<button class="daily-claim" id="daily-claim-btn">Claim</button>' : '')
+            + '</div>';
+    }).join('');
+    let cv = byId('daily-skin-canvas');
+    if (cv) {
+        try { drawCharacterModel(48, 52, 0, 0, 24, skin.id, false, null, cv.getContext('2d')); } catch (e) { cv.style.background = skin.preview; cv.style.borderRadius = '50%'; }
+    }
+    let btn = byId('daily-claim-btn');
+    if (btn) btn.addEventListener('click', claimDailyReward);
+    updateDailyClock();
+}
+// Refreshes the HH:MM:SS countdown to the next Eastern midnight
+function updateDailyClock() {
+    let s = Math.max(0, Math.ceil(msUntilDailyReset(Date.now()) / 1000));
+    let pad = n => String(n).padStart(2, '0');
+    byId('daily-countdown').textContent = `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+}
+// Once per second while open: tick the clock, and re-render if a new day has started
+function tickDailyReward() {
+    if (byId('daily-modal').style.display !== 'block') { clearInterval(dailyTimer); dailyTimer = null; return; }
+    let st = dailyState();
+    if (dailyRenderedKey !== st.today + '|' + st.idx + '|' + st.claimedToday) renderDailyReward(); else updateDailyClock();
+}
+// Pays out today's reward (coins or the week's skin) and records the claim
+function claimDailyReward() {
+    let st = dailyState();
+    if (st.claimedToday || st.idx >= DAILY_REWARDS.length) return;
+    let reward = DAILY_REWARDS[st.idx];
+    storage.set('dr_day', st.today);
+    storage.set('dr_idx', st.idx + 1);
+    let msg;
+    if (reward === 'skin') {
+        let skin = dailyWeekSkin();
+        let key = 'inv_' + skin.id;
+        let had = parseInt(storage.get(key)) || 0;
+        storage.set(key, had + 1);
+        playSFX('chest');
+        setTimeout(() => playSFX('powerup_pickup'), 150);
+        checkAchievements();
+        populateInventory();
+        msg = had ? `${skin.name} added again (duplicate)!` : `Unlocked the ${skin.name} skin! Equip it in the Skins tab.`;
+    } else {
+        totalCoins += reward;
+        storage.set('landSlidersCoins', totalCoins);
+        updateHUD();
+        updateShopButtons();
+        playSFX('coin', 1.5);
+        msg = `+${reward} coins!`;
+    }
+    renderDailyReward();
+    byId('daily-msg').textContent = msg;
+}
+// Opens the Daily Reward! menu and starts its countdown
+function openDailyReward() {
+    byId('daily-msg').textContent = '';
+    byId('daily-modal').style.display = 'block';
+    renderDailyReward();
+    clearInterval(dailyTimer);
+    dailyTimer = setInterval(tickDailyReward, 1000);
+}
+// Called when a run ends: pops the menu up (after a short beat) if today's reward hasn't been claimed yet
+function maybeShowDailyReward() {
+    if (dailyState().claimedToday) return;
+    setTimeout(() => {
+        // Skip if the player already started another run or the shop/settings took over
+        if ((gameState === 'game_over' || gameState === 'title') && !dailyState().claimedToday) openDailyReward();
+    }, 600);
 }
 // Generic version of the pop-in used by unlockAlmanacEntry
 let unlockPopupQueue = [];
