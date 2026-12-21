@@ -4482,7 +4482,10 @@ function toggleCornerRightIcon() {
     if (gameState === 'title') toggleInfo(); else toggleAlmanac();
 }
 // Swaps the bottom-right corner icon's artwork between the "?" info glyph and the achievements trophy. isTitle true...
+// True while the bottom-right icon is the "?" info button (it starts that way on load)
+let cornerIsInfo = true;
 function updateCornerRightIconForTitle(isTitle) {
+    cornerIsInfo = isTitle;
     byId('almanac-icon-img').src = iconDataURL(isTitle ? 'question' : 'trophy', 32);
     // The red notif dot belongs to the Almanac/trophy state only
     updateAlmanacNotifDots();
@@ -8025,8 +8028,8 @@ function updateAlmanacNotifDots() {
     if (enemiesDot) enemiesDot.classList.toggle('show', enemiesNew);
     if (itemsDot) itemsDot.classList.toggle('show', itemsNew);
     if (achievementsDot) achievementsDot.classList.toggle('show', achievementsNew);
-    // gameState === 'title' means the corner icon is currently the "?" info button, not the Almanac trophy
-    if (cornerDot) cornerDot.classList.toggle('show', gameState !== 'title' && (enemiesNew || itemsNew || achievementsNew));
+    // No red dot while the corner icon is the "?" info button; it only belongs on the Almanac trophy
+    if (cornerDot) cornerDot.classList.toggle('show', !cornerIsInfo && (enemiesNew || itemsNew || achievementsNew));
 }
 // ---- TEMPORARY PERF OVERLAY (v2 — clock/timestamp diagnostic) Hidden by default ----
 const perfOverlay = document.createElement('div');
