@@ -236,18 +236,26 @@ button:disabled { background: #555 !important; cursor: not-allowed; transform: n
 .shop-item, .almanac-item, .setting-item { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.1); padding: 15px; margin: 10px 0; border-radius: 10px; text-align: left; }
 /* Daily reward popup: a 3-column grid of day tiles (day 7, the free skin, spans the full width) */
 #daily-modal { max-width: 440px; }
-#daily-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 14px; }
-.daily-tile { position: relative; background: rgba(255,255,255,0.1); border: 3px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 10px 4px; min-height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 0.55rem; }
-.daily-tile.big { grid-column: span 3; }
+#daily-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 10px; }
+.daily-tile { position: relative; box-sizing: border-box; background: rgba(255,255,255,0.1); border: 3px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 8px 4px; height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; font-size: 0.55rem; }
+.daily-tile.big { grid-column: span 3; height: 96px; display: grid; grid-template: auto auto / 56px 1fr; align-content: center; justify-items: center; align-items: center; gap: 0 12px; padding: 8px 16px; text-align: left; }
+.daily-tile.big .daily-day { grid-column: 2; justify-self: start; }
+.daily-tile.big .daily-art { grid-row: 1 / span 2; }
+.daily-tile.big .daily-label { grid-column: 2; justify-self: start; }
+.daily-tile.big .daily-claim { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); }
 .daily-tile.claimed { opacity: 0.6; border-color: #2ecc71; }
 .daily-tile.available { border-color: #ffcf33; background: rgba(255,207,51,0.15); box-shadow: 0 0 10px rgba(255,207,51,0.5); }
 .daily-day { opacity: 0.7; font-size: 0.5rem; }
-.daily-art { position: relative; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; }
-.daily-art canvas { width: 48px; height: 48px; }
+.daily-art { position: relative; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
+.daily-art canvas { width: 44px; height: 44px; }
 .daily-tile.locked .daily-art > :not(.daily-lock) { opacity: 0.3; filter: grayscale(0.7); }
 .daily-lock { position: absolute; top: 50%; left: 50%; width: 30px; height: 30px; transform: translate(-50%, -50%); }
 .daily-check { position: absolute; top: 4px; right: 6px; color: #2ecc71; font-size: 0.8rem; }
 .daily-claim { background: #ffcf33; color: #000; padding: 7px 12px; font-size: 0.55rem; }
+/* While the menu is open, show only the top-right coin total above it (the burst flies into it) */
+body.daily-open #ui-layer { display: block !important; z-index: 70; }
+body.daily-open #ui-layer > :not(.hud-top) { display: none !important; }
+body.daily-open .hud-top > div:first-child { visibility: hidden; }
 #daily-clock { font-size: 0.6rem; line-height: 1.8; }
 #daily-clock span { color: #ffcf33; }
 #daily-msg { min-height: 1em; margin-top: 8px; font-size: 0.6rem; color: #2ecc71; }
@@ -4703,9 +4711,11 @@ function buyMerchantItem(idx) {
     renderMerchantItems();
 }
 // Refreshes the HUD text (level, coins and other counters)
+var dailyShownCoins = null;
 function updateHUD() {
     domRefs.levelDisplay.innerText = level;
-    domRefs.coinDisplay.innerText = totalCoins;
+    // While the daily-reward coin burst is running, the HUD shows the count as coins land
+    domRefs.coinDisplay.innerText = dailyShownCoins != null ? dailyShownCoins : totalCoins;
     if (isBossGauntletLevel && !bossGauntletUnlocked) {
         updateGauntletTimerBar();
     } else {
@@ -7891,6 +7901,10 @@ function claimDailyReward() {
     let st = dailyState();
     if (st.claimedToday || st.idx >= DAILY_REWARDS.length) return;
     let reward = DAILY_REWARDS[st.idx];
+    // The burst starts from the middle of the Claim button (captured before the tiles are re-rendered)
+    let btnRect = byId('daily-claim-btn').getBoundingClientRect();
+    let from = { x: btnRect.left + btnRect.width / 2, y: btnRect.top + btnRect.height / 2 };
+    let burst = null;
     storage.set('dr_day', st.today);
     storage.set('dr_idx', st.idx + 1);
     let msg;
@@ -7905,27 +7919,155 @@ function claimDailyReward() {
         populateInventory();
         msg = had ? `${skin.name} added again (duplicate)!` : `Unlocked the ${skin.name} skin! Equip it in the Skins tab.`;
     } else {
+        // The coins are banked immediately; the burst below just animates the counter catching up
         totalCoins += reward;
         storage.set('landSlidersCoins', totalCoins);
+        dailyShownCoins = totalCoins - reward;
         updateHUD();
         updateShopButtons();
         playSFX('coin', 1.5);
-        msg = `+${reward} coins!`;
+        msg = '';
+        burst = { from: from, amount: reward, startTotal: totalCoins - reward };
     }
     renderDailyReward();
     byId('daily-msg').textContent = msg;
+    if (burst) startDailyBurst(burst.from, burst.amount, burst.startTotal);
+}
+// ----- Claim coin burst: coins pop out of the Claim button, then get pulled into the total counter -----
+const DAILY_GROW = 0.003;        // counter text growth per coin collected (uncapped)
+const DAILY_SHAKE_MAX = 5;       // shake amplitude in px, reached at 500 coins collected
+let dailyCoins = [];
+let dailyAnim = null;
+let dailyCoinImg = null;
+// Coin sprite used for the flying coins (built lazily)
+function dailyCoinSprite() {
+    if (!dailyCoinImg) { dailyCoinImg = new Image(); dailyCoinImg.src = iconDataURL('coin', 32); }
+    return dailyCoinImg;
+}
+// Full-screen overlay canvas the coins are drawn on (above the menu, ignores clicks)
+function dailyFxCanvas() {
+    let c = byId('daily-fx');
+    if (!c) {
+        c = document.createElement('canvas');
+        c.id = 'daily-fx';
+        c.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:200;';
+        document.body.appendChild(c);
+    }
+    return c;
+}
+// Spawns one coin per point of the reward, each with its own launch speed, stop time and pull delay
+function startDailyBurst(from, amount, startTotal) {
+    if (dailyAnim) finishDailyBurst();
+    let cv = dailyFxCanvas();
+    let dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr);
+    // The flying coins land on the top-right HUD coin total, which pulses and shakes
+    let numEl = domRefs.coinDisplay;
+    let pill = numEl.parentElement;
+    numEl.style.display = 'inline-block'; numEl.style.transformOrigin = 'right center';
+    dailyShownCoins = startTotal;
+    let r = pill.getBoundingClientRect();
+    dailyCoins = [];
+    for (let i = 0; i < amount; i++) {
+        let ang = Math.random() * Math.PI * 2;
+        dailyCoins.push({
+            x: from.x, y: from.y, ang: ang,
+            v0: 900 + Math.random() * 700,        // launch speed (px/s)
+            stopT: 0.08 + Math.random() * 0.17,   // time to slow to a halt (never more than 0.25s)
+            wait: Math.random() * 0.12,           // short hang before the pull begins
+            t: 0, pullT: 0, done: false
+        });
+    }
+    dailyAnim = { dpr, cv, numEl, pill, target: { x: r.left + r.width / 2, y: r.top + r.height / 2 }, startTotal, amount, collected: 0,
+        last: performance.now(), grow: 1, peakGrow: 1, firstHit: 0, lastHit: 0, decayRate: 0, shakeAtEnd: 0 };
+    numEl.textContent = startTotal;
+    requestAnimationFrame(stepDailyBurst);
+}
+// One animation frame: moves the coins, banks arrivals, and updates the counter's pulse and shake
+function stepDailyBurst(now) {
+    let a = dailyAnim;
+    if (!a) return;
+    if (byId('daily-modal').style.display !== 'block') { finishDailyBurst(); return; }
+    let dt = Math.min(0.05, Math.max(0, (now - a.last) / 1000));
+    a.last = now;
+    let clock = (a.clock = (a.clock || 0) + dt);
+    let ctx = a.cv.getContext('2d');
+    ctx.setTransform(a.dpr, 0, 0, a.dpr, 0, 0);
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    ctx.imageSmoothingEnabled = false;
+    let img = dailyCoinSprite();
+    let remaining = 0;
+    for (let c of dailyCoins) {
+        if (c.done) continue;
+        remaining++;
+        c.t += dt;
+        if (c.t < c.stopT) {
+            // Launch: speed falls linearly from v0 to zero over stopT
+            let sp = c.v0 * (1 - c.t / c.stopT);
+            c.x += Math.cos(c.ang) * sp * dt; c.y += Math.sin(c.ang) * sp * dt;
+        } else if (c.t >= c.stopT + c.wait) {
+            // Magnetic pull: starts from rest and accelerates hard straight at the counter
+            c.pullT += dt;
+            let dx = a.target.x - c.x, dy = a.target.y - c.y, d = Math.hypot(dx, dy);
+            let sp = 150 + 6000 * Math.pow(c.pullT, 1.6);
+            if (d <= Math.max(10, sp * dt)) { c.done = true; collectDailyCoin(a, clock); continue; }
+            c.x += dx / d * sp * dt; c.y += dy / d * sp * dt;
+        }
+        let sz = 22;
+        if (img.complete && img.naturalWidth) ctx.drawImage(img, c.x - sz / 2, c.y - sz / 2, sz, sz);
+        else { ctx.fillStyle = '#ffd700'; ctx.beginPath(); ctx.arc(c.x, c.y, sz / 2 - 2, 0, 7); ctx.fill(); }
+    }
+    // Counter text: grows per coin; once the last coin lands it shrinks back at the same rate it grew
+    let growing = remaining > 0;
+    if (!growing && a.decayRate === 0) {
+        let growTime = Math.max(0.15, a.lastHit - a.firstHit);
+        a.decayRate = (a.grow - 1) / growTime;
+    }
+    if (!growing) a.grow = Math.max(1, a.grow - a.decayRate * dt);
+    a.numEl.style.transform = `scale(${a.grow})`;
+    // Shake: amplitude scales with coins collected (max at 500), then fades out over 0.25s after the last coin
+    let amp = DAILY_SHAKE_MAX * Math.min(a.collected / 500, 1);
+    let sinceLast = growing ? 0 : clock - a.lastHit;
+    if (!growing) amp *= Math.max(0, 1 - sinceLast / 0.25);
+    a.pill.style.transform = amp > 0 ? `translate(${(Math.random() * 2 - 1) * amp}px, ${(Math.random() * 2 - 1) * amp}px)` : '';
+    if (!growing && sinceLast >= 0.25 && a.grow <= 1) { finishDailyBurst(); return; }
+    requestAnimationFrame(stepDailyBurst);
+}
+// A coin reached the counter: +1 to the displayed total and a little more growth
+function collectDailyCoin(a, clock) {
+    a.collected++;
+    if (!a.firstHit) a.firstHit = clock;
+    a.lastHit = clock;
+    dailyShownCoins = a.startTotal + a.collected;
+    a.numEl.textContent = dailyShownCoins;
+    a.grow += DAILY_GROW;
+    if (a.collected % 12 === 0) playSFX('coin', 1 + Math.min(a.collected / 500, 1));
+}
+// Ends the animation (also used if the menu is closed mid-burst): clears the overlay and snaps the counter to the true total
+function finishDailyBurst() {
+    let a = dailyAnim;
+    dailyAnim = null;
+    dailyCoins = [];
+    if (!a) return;
+    a.cv.getContext('2d').clearRect(0, 0, a.cv.width, a.cv.height);
+    dailyShownCoins = null;
+    a.numEl.style.transform = ''; a.numEl.style.display = ''; a.numEl.style.transformOrigin = '';
+    a.pill.style.transform = '';
+    a.numEl.textContent = totalCoins;
 }
 // Opens the Daily Reward! menu and starts its countdown (the tiles are normally pre-built, so this is instant)
 function openDailyReward() {
     byId('daily-msg').textContent = '';
     if (dailyRenderedKey !== dailyKey(dailyState())) renderDailyReward(); else updateDailyClock();
+    if (dailyShownCoins == null) domRefs.coinDisplay.innerText = totalCoins;
+    document.body.classList.add('daily-open');
     byId('daily-modal').style.display = 'block';
     clearInterval(dailyTimer);
     dailyTimer = setInterval(tickDailyReward, 1000);
 }
 // Builds the hidden menu in the background (tiles, skin art) so it can pop up with no loading hitch
 function preloadDailyReward() {
-    try { renderDailyReward(); } catch (e) {}
+    try { renderDailyReward(); dailyFxCanvas(); dailyCoinSprite(); } catch (e) {}
 }
 // Called when a run ends: opens the menu if today's reward is unclaimed. With holdGameOver the game-over screen
 // stays hidden until the menu is closed. Returns true if the menu opened.
@@ -7935,8 +8077,9 @@ function maybeShowDailyReward(holdGameOver) {
     openDailyReward();
     return true;
 }
-// Closing the menu reveals the game-over screen that was held back
+// Closing the menu hides the borrowed HUD coin total and reveals the game-over screen that was held back
 document.querySelector('#daily-modal .close-modal-btn').addEventListener('click', () => {
+    document.body.classList.remove('daily-open');
     if (!dailyHoldGameOver) return;
     dailyHoldGameOver = false;
     if (gameState === 'game_over') byId('game-over-screen').style.display = 'flex';
