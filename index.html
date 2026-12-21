@@ -617,7 +617,7 @@ h2 { margin-bottom: 20px; }
             <button class="close-modal-btn">Close</button>
         </div>
         <div id="daily-grid"></div>
-        <div id="daily-clock">Next reward in <span id="daily-countdown">--:--:--</span><br><small style="opacity:0.6;">Resets at midnight Eastern</small></div>
+        <div id="daily-clock">Next reward in <span id="daily-countdown">--:--:--</span></div>
         <div id="daily-msg"></div>
     </div>
     <!-- Info tab opened from the bottom-right "?" corner icon during gameplay -->
@@ -7792,7 +7792,8 @@ function triggerGameOver(reason) {
         byId('death-reason').innerText = `Killed by: ${enemyDB[reason].name}`;
         unlockAlmanacEntry(reason);
     }
-    if (reason !== 'story') maybeShowDailyReward();
+    // Today's daily reward (if unclaimed) shows first; the game-over screen appears once it's closed
+    if (reason !== 'story' && maybeShowDailyReward(true)) goScreenEl.style.display = 'none';
 }
 // ===== Daily rewards =====
 // 7-day cycle: six coin payouts, then a free legendary (rare) skin that is picked at random for each week
@@ -7839,11 +7840,15 @@ function dailyWeekSkin() {
 }
 let dailyTimer = null;
 let dailyRenderedKey = '';
+// True while the game-over screen is held back behind the menu (it is revealed when the menu closes)
+let dailyHoldGameOver = false;
+// Identifies what the tiles currently show, so an up-to-date pre-built menu can be reused as-is
+const dailyKey = st => st.today + '|' + st.idx + '|' + st.claimedToday;
 // Builds the seven reward tiles: claimed (check), today's (Claim button) or locked (lock icon)
 function renderDailyReward() {
     let st = dailyState();
     let skin = dailyWeekSkin();
-    dailyRenderedKey = st.today + '|' + st.idx + '|' + st.claimedToday;
+    dailyRenderedKey = dailyKey(st);
     let lockImg = `<img class="icon-img daily-lock" src="${iconDataURL('lock', 32)}" alt="Locked">`;
     byId('daily-grid').innerHTML = DAILY_REWARDS.map((r, i) => {
         let state = i < st.idx ? 'claimed' : (i === st.idx && !st.claimedToday ? 'available' : 'locked');
@@ -7876,7 +7881,7 @@ function updateDailyClock() {
 function tickDailyReward() {
     if (byId('daily-modal').style.display !== 'block') { clearInterval(dailyTimer); dailyTimer = null; return; }
     let st = dailyState();
-    if (dailyRenderedKey !== st.today + '|' + st.idx + '|' + st.claimedToday) renderDailyReward(); else updateDailyClock();
+    if (dailyRenderedKey !== dailyKey(st)) renderDailyReward(); else updateDailyClock();
 }
 // Pays out today's reward (coins or the week's skin) and records the claim
 function claimDailyReward() {
@@ -7907,22 +7912,32 @@ function claimDailyReward() {
     renderDailyReward();
     byId('daily-msg').textContent = msg;
 }
-// Opens the Daily Reward! menu and starts its countdown
+// Opens the Daily Reward! menu and starts its countdown (the tiles are normally pre-built, so this is instant)
 function openDailyReward() {
     byId('daily-msg').textContent = '';
+    if (dailyRenderedKey !== dailyKey(dailyState())) renderDailyReward(); else updateDailyClock();
     byId('daily-modal').style.display = 'block';
-    renderDailyReward();
     clearInterval(dailyTimer);
     dailyTimer = setInterval(tickDailyReward, 1000);
 }
-// Called when a run ends: pops the menu up (after a short beat) if today's reward hasn't been claimed yet
-function maybeShowDailyReward() {
-    if (dailyState().claimedToday) return;
-    setTimeout(() => {
-        // Skip if the player already started another run or the shop/settings took over
-        if ((gameState === 'game_over' || gameState === 'title') && !dailyState().claimedToday) openDailyReward();
-    }, 600);
+// Builds the hidden menu in the background (tiles, skin art) so it can pop up with no loading hitch
+function preloadDailyReward() {
+    try { renderDailyReward(); } catch (e) {}
 }
+// Called when a run ends: opens the menu if today's reward is unclaimed. With holdGameOver the game-over screen
+// stays hidden until the menu is closed. Returns true if the menu opened.
+function maybeShowDailyReward(holdGameOver) {
+    if (dailyState().claimedToday) return false;
+    dailyHoldGameOver = !!holdGameOver;
+    openDailyReward();
+    return true;
+}
+// Closing the menu reveals the game-over screen that was held back
+document.querySelector('#daily-modal .close-modal-btn').addEventListener('click', () => {
+    if (!dailyHoldGameOver) return;
+    dailyHoldGameOver = false;
+    if (gameState === 'game_over') byId('game-over-screen').style.display = 'flex';
+});
 // Generic version of the pop-in used by unlockAlmanacEntry
 let unlockPopupQueue = [];
 let unlockPopupBusy = false;
@@ -8318,11 +8333,17 @@ const bootScreenEl = byId('bootScreen');
 const bootBlackoutEl = byId('bootBlackout');
 const bootStudioEyesEl = byId('studioEyes');
 const bootStudioCreditEl = byId('studioCredit');
+// First launch: skip the town and drop straight into a fresh classic run (the town is built on demand when the player goes Home)
+function startFirstClassicRun(){
+    gameMode = 'classic'; lastRunSide = 'west';
+    levelPreGenerated = false;
+    updateGameModeButton(); resetGame(); startGame();
+}
 // Dismisses the boot screen: stops the attract demo and reveals the boot music
 function dismissBootScreen(){
     stopAttractDemo();
     revealBootMusic();
-    enterTown(true);
+    startFirstClassicRun();
     bootScreenEl.classList.add('hide');
     bootScreenEl.addEventListener('transitionend', function(){
         bootScreenEl.style.display = 'none';
@@ -8332,6 +8353,9 @@ function dismissBootScreen(){
 function playBootIntro(){
     // Deferred so the tap that started the intro finishes dispatching normally (audio unlock etc.)
     setTimeout(function(){ bootScreenEl.classList.add('playing'); }, 0);
+    // Unlock audio on this tap so the first round's music can start when the intro ends
+    if (!audioGraphReady) setupAudioGraph();
+    if (actx.state === 'suspended') actx.resume();
     if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
         dismissBootScreen();
         return;
@@ -9873,6 +9897,8 @@ function furnRender() {
 // Generate the first level immediately so it's fully ready the moment the player taps Play
 generateLevel();
 levelPreGenerated = true;
+// Pre-build the Daily Reward menu now so it never has to load on the fly
+preloadDailyReward();
 requestAnimationFrame(gameLoop);
 </script></body>
 </html>
