@@ -235,7 +235,7 @@ button:disabled { background: #555 !important; cursor: not-allowed; transform: n
 .modal-header .close-modal-btn { margin: 0; background: #8d99ae; }
 .shop-item, .almanac-item, .setting-item { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.1); padding: 15px; margin: 10px 0; border-radius: 10px; text-align: left; }
 /* Daily reward popup: a 3-column grid of day tiles (day 7, the free skin, spans the full width) */
-#daily-modal { max-width: 440px; }
+#daily-modal { max-width: 440px; overflow: hidden; }
 #daily-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 10px; }
 .daily-tile { position: relative; box-sizing: border-box; background: rgba(255,255,255,0.1); border: 3px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 8px 4px; height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; font-size: 0.55rem; }
 .daily-tile.big { grid-column: span 3; height: 96px; display: grid; grid-template: auto auto / 56px 1fr; align-content: center; justify-items: center; align-items: center; gap: 0 12px; padding: 8px 16px; text-align: left; }
@@ -7831,26 +7831,24 @@ function msUntilDailyReset(now) {
     }
     return t - now;
 }
-// Saved progress: dr_day = Eastern date of the last claim, dr_idx = days claimed this week, dr_skin = this week's skin id
+// Saved progress: dr_day = Eastern date of the last claim, dr_idx = days claimed this week
 function dailyState() {
     let today = dailyEastern(Date.now()).day;
     let idx = parseInt(storage.get('dr_idx')) || 0;
     let claimedToday = storage.get('dr_day') === today;
     // A finished week starts over on the next day, with a fresh skin to be rolled
-    if (idx >= DAILY_REWARDS.length && !claimedToday) { idx = 0; storage.set('dr_idx', 0); storage.set('dr_skin', ''); }
+    if (idx >= DAILY_REWARDS.length && !claimedToday) { idx = 0; storage.set('dr_idx', 0); }
     return { today, idx, claimedToday };
 }
-// This week's free skin: rolled the first time the menu opens for the week (unowned gacha rares preferred), then stored
-function dailyWeekSkin() {
+// Rolls the free legendary skin at claim time: a random gacha rare, preferring ones the player doesn't own yet
+function rollDailySkin() {
     let pool = rareSkins.filter(s => !s.excludeFromGacha && isAchievementUnlocked(s.lockedBy));
-    let saved = pool.find(s => s.id === storage.get('dr_skin'));
-    if (saved) return saved;
     let unowned = pool.filter(s => !(parseInt(storage.get('inv_' + s.id)) > 0));
     let from = unowned.length ? unowned : pool;
-    let pick = from[Math.floor(Math.random() * from.length)];
-    storage.set('dr_skin', pick.id);
-    return pick;
+    return from[Math.floor(Math.random() * from.length)];
 }
+// The skin won by today's Day 7 claim, so its tile can reveal it (null after a reload)
+let dailyWon = null;
 let dailyTimer = null;
 let dailyRenderedKey = '';
 // True while the game-over screen is held back behind the menu (it is revealed when the menu closes)
@@ -7860,14 +7858,14 @@ const dailyKey = st => st.today + '|' + st.idx + '|' + st.claimedToday;
 // Builds the seven reward tiles: claimed (check), today's (Claim button) or locked (lock icon)
 function renderDailyReward() {
     let st = dailyState();
-    let skin = dailyWeekSkin();
     dailyRenderedKey = dailyKey(st);
     let lockImg = `<img class="icon-img daily-lock" src="${iconDataURL('lock', 32)}" alt="Locked">`;
     byId('daily-grid').innerHTML = DAILY_REWARDS.map((r, i) => {
         let state = i < st.idx ? 'claimed' : (i === st.idx && !st.claimedToday ? 'available' : 'locked');
         let isSkin = r === 'skin';
-        let art = isSkin ? '<canvas id="daily-skin-canvas" width="96" height="96"></canvas>' : `<img class="icon-img" style="width:36px;height:36px;" src="${iconDataURL('coin', 40)}" alt="">`;
-        let label = isSkin ? `${skin.name}<br>Legendary Slime` : `${r} Coins`;
+        let won = isSkin && state === 'claimed' ? dailyWon : null;
+        let art = won ? '<canvas id="daily-skin-canvas" width="96" height="96"></canvas>' : `<img class="icon-img" style="width:36px;height:36px;" src="${iconDataURL(isSkin ? 'question' : 'coin', 40)}" alt="">`;
+        let label = won ? `${won.name}<br>Legendary Slime` : (isSkin ? 'Random<br>Legendary Slime' : `${r} Coins`);
         return `<div class="daily-tile ${state}${isSkin ? ' big' : ''}">`
             + (state === 'claimed' ? '<span class="daily-check">&#10003;</span>' : '')
             + `<div class="daily-day">Day ${i + 1}</div>`
@@ -7878,7 +7876,7 @@ function renderDailyReward() {
     }).join('');
     let cv = byId('daily-skin-canvas');
     if (cv) {
-        try { drawCharacterModel(48, 52, 0, 0, 24, skin.id, false, null, cv.getContext('2d')); } catch (e) { cv.style.background = skin.preview; cv.style.borderRadius = '50%'; }
+        try { drawCharacterModel(48, 52, 0, 0, 24, dailyWon.id, false, null, cv.getContext('2d')); } catch (e) { cv.style.background = dailyWon.preview; cv.style.borderRadius = '50%'; }
     }
     let btn = byId('daily-claim-btn');
     if (btn) btn.addEventListener('click', claimDailyReward);
@@ -7909,7 +7907,8 @@ function claimDailyReward() {
     storage.set('dr_idx', st.idx + 1);
     let msg;
     if (reward === 'skin') {
-        let skin = dailyWeekSkin();
+        let skin = rollDailySkin();
+        dailyWon = skin;
         let key = 'inv_' + skin.id;
         let had = parseInt(storage.get(key)) || 0;
         storage.set(key, had + 1);
@@ -7917,7 +7916,7 @@ function claimDailyReward() {
         setTimeout(() => playSFX('powerup_pickup'), 150);
         checkAchievements();
         populateInventory();
-        msg = had ? `${skin.name} added again (duplicate)!` : `Unlocked the ${skin.name} skin! Equip it in the Skins tab.`;
+        msg = had ? `${skin.name} Slime won again (duplicate)!` : `You won the ${skin.name} Slime! Equip it in the Skins tab.`;
     } else {
         // The coins are banked immediately; the burst below just animates the counter catching up
         totalCoins += reward;
@@ -8061,7 +8060,11 @@ function openDailyReward() {
     if (dailyRenderedKey !== dailyKey(dailyState())) renderDailyReward(); else updateDailyClock();
     if (dailyShownCoins == null) domRefs.coinDisplay.innerText = totalCoins;
     document.body.classList.add('daily-open');
-    byId('daily-modal').style.display = 'block';
+    let modal = byId('daily-modal');
+    modal.style.display = 'block';
+    // Scrolling is disabled, so shrink the menu to fit if the screen is too short
+    modal.style.zoom = '';
+    if (modal.scrollHeight > modal.clientHeight) modal.style.zoom = modal.clientHeight / modal.scrollHeight;
     clearInterval(dailyTimer);
     dailyTimer = setInterval(tickDailyReward, 1000);
 }
