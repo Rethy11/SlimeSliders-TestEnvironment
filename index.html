@@ -176,8 +176,13 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
 #hazard-warning { position: absolute; top: 15%; left: 50%; transform: translate(-50%, -50%); display: none; background: rgba(0, 0, 0, 0.7); color: #ff477e; padding: 10px 20px; border-radius: 30px; border: 2px solid #ff477e; font-size: 1.5rem; font-weight: bold; text-shadow: 0 0 5px #000; z-index: 10; pointer-events: none; animation: pulse 0.5s infinite; }
 /* Rare Survival level type: big center-screen banner shown for a couple seconds when the level loads */
-#survive-announcement { position: absolute; top: 42%; left: 50%; transform: translate(-50%, -50%) scale(0.6); display: none; opacity: 0; background: rgba(0, 0, 0, 0.75); color: #ff2e4d; padding: 18px 38px; border-radius: 16px; border: 3px solid #ff2e4d; font-size: 2rem; font-weight: bold; text-shadow: 0 0 10px #000; z-index: 15; pointer-events: none; text-align: center; transition: opacity 0.4s ease, transform 0.4s ease; }
-#survive-announcement.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+#survive-announcement, #objective-announcement { position: absolute; top: 42%; left: 50%; transform: translate(-50%, -50%) scale(0.6); display: none; opacity: 0; background: rgba(0, 0, 0, 0.75); color: #ff2e4d; padding: 18px 38px; border-radius: 16px; border: 3px solid #ff2e4d; font-size: 2rem; font-weight: bold; text-shadow: 0 0 10px #000; z-index: 15; pointer-events: none; text-align: center; transition: opacity 0.4s ease, transform 0.4s ease; }
+#survive-announcement.show, #objective-announcement.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+/* Objective tagline: blue variant of the banner that slides down into the powerup-timer spot */
+#objective-announcement { color: #bfe9ff; border-color: #3aa0ff; font-size: 1.35rem; width: max-content; max-width: 90%; transition: opacity 0.4s ease, transform 0.55s ease, top 0.55s ease; }
+#objective-announcement.dock { top: calc(100% - 85px); transform: translate(-50%, -50%) scale(0.45); opacity: 0; }
+#obj-fill { background: #3aa0ff; }
+#obj-icon { font-size: 1.1rem; flex-shrink: 0; }
 /* Sandstorm Horns (Minotaur mythic item) one-time dash tutorial popups */
 #lion-tutorial-popup { position: absolute; top: 38%; left: 50%; transform: translate(-50%, -50%) scale(0.6); display: none; opacity: 0; background: rgba(0,0,0,0.82); color: #ff3b52; padding: 18px 32px; border-radius: 16px; border: 3px solid #ff3b52; font-size: 1.3rem; font-weight: bold; text-shadow: 0 0 8px #000; z-index: 60; pointer-events: none; text-align: center; transition: opacity 0.3s ease, transform 0.3s ease; }
 #lion-tutorial-popup.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
@@ -219,9 +224,9 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
     30% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
     100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
 }
-#powerup-indicator { position: absolute; bottom: 65px; left: 50%; transform: translateX(-50%); display: none; align-items: center; gap: 8px; background: rgba(0,0,0,0.55); color: #fff; padding: 0; border-radius: 20px; font-weight: bold; pointer-events: none; border: 2px solid rgba(255,255,255,0.6); overflow: hidden; min-width: 220px; max-width: 320px; }
-#pu-fill { position: absolute; top: 0; left: 0; height: 100%; width: 100%; background: #ff6b35; opacity: 0.6; transition: background 0.2s; }
-#pu-content { position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 8px 16px; width: 100%; }
+#powerup-indicator, #objective-indicator { position: absolute; bottom: 65px; left: 50%; transform: translateX(-50%); display: none; align-items: center; gap: 8px; background: rgba(0,0,0,0.55); color: #fff; padding: 0; border-radius: 20px; font-weight: bold; pointer-events: none; border: 2px solid rgba(255,255,255,0.6); overflow: hidden; min-width: 220px; max-width: 320px; }
+#pu-fill, #obj-fill { position: absolute; top: 0; left: 0; height: 100%; width: 100%; background: #ff6b35; opacity: 0.6; transition: background 0.2s; }
+#pu-content, #obj-content { position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 8px 16px; width: 100%; }
 #powerup-indicator .pu-icon { font-size: 1.3rem; animation: spinIcon 1s linear infinite; flex-shrink: 0; }
 #pu-desc { font-size: 0.82rem; font-weight: 600; line-height: 1.15; }
 @keyframes spinIcon { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
@@ -593,8 +598,10 @@ h2 { margin-bottom: 20px; }
         <div id="devildeal-flash"></div>
         <div id="timer-container"><div id="timer-fill"></div><div id="timer-lock-icon">🔒</div></div>
         <div id="survive-announcement">Survive!</div>
+        <div id="objective-announcement"></div>
         <div id="time-countdown"></div>
         <div id="powerup-indicator"><div id="pu-fill"></div><div id="pu-content"><img class="pu-icon icon-img" id="pu-icon" style="width:1.3rem;height:1.3rem;" alt=""><span id="pu-desc"></span></div></div>
+        <div id="objective-indicator"><div id="obj-fill"></div><div id="obj-content"><span id="obj-icon">🔒</span><span id="obj-desc"></span></div></div>
         <div class="hud-top">
             <div><div class="hud-panel">Level: <span id="level-display">1</span></div><div id="items-hud" class="items-hud"></div></div>
             <div><div class="hud-panel" style="color: #ffd700;"><img class="icon-img" id="hud-coin-icon" alt=""> <span id="coin-display">0</span></div></div>
@@ -956,7 +963,10 @@ const domRefs = {
     hazardVignette: byId('hazard-vignette'),
     devilDealFlash: byId('devildeal-flash'),
     timeCountdown: byId('time-countdown'),
-    surviveAnnouncement: byId('survive-announcement')
+    surviveAnnouncement: byId('survive-announcement'),
+    objectiveAnnouncement: byId('objective-announcement'),
+    objectiveIndicator: byId('objective-indicator'),
+    objFill: byId('obj-fill')
 };
 // Tracks the last whole-second value shown by the dramatic time countdown
 let lastCountdownSecond = -1;
@@ -3014,6 +3024,604 @@ function spawnSkeletonChests() {
         }
     }
 }
+// ===== Objective levels & puzzles =====
+// A level can (rarely) lock its goal behind an objective instead of a coin quota: kill N enemies, or solve one puzzle.
+// Boss stages count as an objective too and always win. Survive stages and Endless Waves never get one.
+const OBJECTIVE_CHANCE = 0.12;     // per eligible level (level 2+, no boss, not a Survive stage)
+const GOLD_PUZZLE_CHANCE = 0.20;   // any stage, Survive stages included
+const GLACIER_MELT_TIME = 3;       // seconds of fire needed to melt a glacier
+const GLACIER_REFREEZE = 0.5;      // melt progress lost per second while no fire is hitting it
+const DEFROST_FIRE_RESPAWN = 20;   // seconds before a picked-up fire powerup is replaced
+const MEMORY_NOTES = [261.63, 293.66, 329.63, 349.23];  // do re mi fa
+// (var, not let: updateHUD can run before this point of the script during load)
+var objective = null;   // { type: 'boss' | 'kill' | 'puzzle', need, kind }
+var puzzle = null;      // the single puzzle on this level (objective or golden): { kind, golden, solved, ... }
+var goldChests = [];    // gold chests: always drop an epic (70%) or legendary (30%) item
+var objectiveHudKey = '';
+var objectiveTimers = [];
+
+// Hex distance between two tiles
+function hexDist(a, b) { let dq = a.q - b.q, dr = a.r - b.r; return (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2; }
+// The (up to six) existing tiles around a tile
+function tileNeighbors(t) {
+    let out = [];
+    for (let d of HEX_DIRS) { let n = hexTiles.get(hexKey(t.q + d.q, t.r + d.r)); if (n) out.push(n); }
+    return out;
+}
+// Land with nothing on it and no fence
+function isOpenLand(t) { return !!t && t.type === 'land' && !t.element && !t.hasFence; }
+// Open land that is also clear of the player's start and the goal, so a puzzle piece can sit there
+function puzzleTileOk(t) { return isOpenLand(t) && dist(t.x, t.y, 0, 0) >= 200 && dist(t.x, t.y, goal.x, goal.y) > goal.radius + 90; }
+// True if two land tiles are joined by a path of land tiles
+function sameLandPatch(a, b) {
+    let seen = new Set([a]), q = [a];
+    while (q.length) {
+        let t = q.pop();
+        if (t === b) return true;
+        for (let n of tileNeighbors(t)) if (n.type === 'land' && !seen.has(n)) { seen.add(n); q.push(n); }
+    }
+    return false;
+}
+function shuffled(arr) { let a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { let j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+// Marks tiles as taken so trees, coins and enemies stay off them
+function reserveTile(t) { if (t) t.element = { type: 'puzzle' }; }
+
+// ---- Placement ----
+// Cover-the-button: a stone button plus a crate within 4 tiles. Gives up after 1 try + 10 retries.
+function placeCoverPuzzle(golden) {
+    let buttonTiles = landHexList.filter(t => puzzleTileOk(t) && tileNeighbors(t).some(isOpenLand));
+    if (!buttonTiles.length) return null;
+    for (let attempt = 0; attempt < 11; attempt++) {
+        let bt = buttonTiles[Math.floor(Math.random() * buttonTiles.length)];
+        if (!isOpenLand(bt)) continue;
+        // The crate may sit next to the button but never on it, and needs room to be pushed
+        let crateTiles = landHexList.filter(t => t !== bt && puzzleTileOk(t) && hexDist(t, bt) <= 4 && tileNeighbors(t).some(isOpenLand) && sameLandPatch(t, bt));
+        if (!crateTiles.length) continue;
+        let ct = crateTiles[Math.floor(Math.random() * crateTiles.length)];
+        reserveTile(bt); reserveTile(ct);
+        // Keep one open neighbour for the button (a golden chest pops out there) and one for the crate (so it can be pushed),
+        // so scattered trees can never fill them in
+        let spot = tileNeighbors(bt).filter(isOpenLand)[0] || null;
+        if (spot) reserveTile(spot);
+        let crateRoom = tileNeighbors(ct).filter(isOpenLand)[0];
+        if (crateRoom) reserveTile(crateRoom);
+        return {
+            kind: 'cover', golden, solved: false,
+            button: { x: bt.x, y: bt.y, r: 26, pressed: false },
+            crate: { x: ct.x, y: ct.y, homeX: ct.x, homeY: ct.y, r: 22, vx: 0, vy: 0, hazardT: 0, sink: 0, respawn: 0, pop: 0 },
+            chestSpot: spot
+        };
+    }
+    return null;
+}
+// Memory: four stone buttons in a U around a fifth (the carved note). Every tile touching a button must be open land.
+function placeMemoryPuzzle(golden) {
+    const PAD_DIRS = [3, 4, 5, 0];       // left, lower-left, lower-right, right - a U opening upward (do, re, mi, fa)
+    const TOP_DIRS = [1, 2];             // the open end of the U
+    let centers = landHexList.filter(puzzleTileOk);
+    if (!centers.length) return null;
+    for (let attempt = 0; attempt < 11; attempt++) {
+        let c = centers[Math.floor(Math.random() * centers.length)];
+        let pads = PAD_DIRS.map(i => hexTiles.get(hexKey(c.q + HEX_DIRS[i].q, c.r + HEX_DIRS[i].r)));
+        if (pads.some(t => !puzzleTileOk(t))) continue;
+        let zone = new Set([c, ...pads]);
+        for (let p of pads) for (let n of tileNeighbors(p)) zone.add(n);
+        if ([...zone].some(t => !(t === c || pads.includes(t) || isOpenLand(t)))) continue;
+        // Every pad must have all six neighbours present (no edge-of-map or water next to it)
+        if (pads.some(p => tileNeighbors(p).length < 6 || tileNeighbors(p).some(n => n.type !== 'land'))) continue;
+        let tops = TOP_DIRS.map(i => hexTiles.get(hexKey(c.q + HEX_DIRS[i].q, c.r + HEX_DIRS[i].r))).filter(isOpenLand);
+        zone.forEach(reserveTile);
+        return {
+            kind: 'memory', golden, solved: false,
+            center: { x: c.x, y: c.y, r: 28, down: false, glow: 0 },
+            pads: pads.map((t, i) => ({ x: t.x, y: t.y, r: 26, note: i, lit: 0, red: 0, down: false })),
+            state: 'idle', seq: null, t: 0, lastIdx: -1, inputPos: 0,
+            chestSpot: tops[0] || null
+        };
+    }
+    return null;
+}
+// Defrost: a glacier over the goal (objective, with a guaranteed nearby fire powerup) or over a gold chest (golden)
+function placeDefrostPuzzle(golden) {
+    if (!golden) {
+        let ga = pixelToAxial(goal.x, goal.y);
+        let gt = hexTiles.get(hexKey(ga.q, ga.r));
+        if (!gt) return null;
+        let fireTiles = landHexList.filter(t => isOpenLand(t) && hexDist(t, gt) >= 3 && hexDist(t, gt) <= 10);
+        if (!fireTiles.length) return null;
+        let p = { kind: 'defrost', golden: false, solved: false, x: goal.x, y: goal.y, radius: 95, melt: 0, hit: 0, fireTimer: DEFROST_FIRE_RESPAWN, goalTile: gt };
+        spawnDefrostFire(p);
+        return p;
+    }
+    let tiles = landHexList.filter(puzzleTileOk);
+    if (!tiles.length) return null;
+    let t = tiles[Math.floor(Math.random() * tiles.length)];
+    reserveTile(t); tileNeighbors(t).forEach(n => { if (isOpenLand(n)) reserveTile(n); });
+    let p = { kind: 'defrost', golden: true, solved: false, x: t.x, y: t.y, radius: 80, melt: 0, hit: 0 };
+    p.chest = spawnGoldChest(t.x, t.y, true);
+    return p;
+}
+// Drops a fire-breath powerup within 10 tiles of the goal's glacier
+function spawnDefrostFire(p) {
+    let free = t => isOpenLand(t) && !trees.some(tr => dist(t.x, t.y, tr.x, tr.y) < tr.radius + 25);
+    let tiles = landHexList.filter(t => hexDist(t, p.goalTile) >= 3 && hexDist(t, p.goalTile) <= 10 && free(t));
+    if (!tiles.length) tiles = landHexList.filter(t => hexDist(t, p.goalTile) <= 10 && free(t)); // tiny map: allow closer tiles
+    if (!tiles.length) return false;
+    let t = tiles[Math.floor(Math.random() * tiles.length)];
+    powerups.push({ x: t.x, y: t.y, radius: 20, typeId: 'fire', collected: false, spawnSeed: Math.random() * 1000, defrost: true });
+    return true;
+}
+function placePuzzle(kind, golden) {
+    return kind === 'cover' ? placeCoverPuzzle(golden) : kind === 'memory' ? placeMemoryPuzzle(golden) : placeDefrostPuzzle(golden);
+}
+// Kill target by stage: 1-3 -> 2, 4-5 -> 3, 6-7 -> 4, 8+ -> 5
+function killsNeededForLevel(lv) { return lv <= 3 ? 2 : lv <= 5 ? 3 : lv <= 7 ? 4 : 5; }
+// Chooses this level's objective and any golden puzzle. Called once the land is built, before trees/coins are scattered.
+function setupObjectives(hasBoss, isSurvive, enemyCount) {
+    objective = null; puzzle = null; goldChests = []; objectiveHudKey = '';
+    if (hasBoss) objective = { type: 'boss' };
+    else if (!isSurvive && level >= 2 && Math.random() < OBJECTIVE_CHANCE) {
+        for (let kind of shuffled(['kill', 'cover', 'memory', 'defrost'])) {
+            if (kind === 'kill') { objective = { type: 'kill', need: Math.max(1, Math.min(killsNeededForLevel(level), enemyCount)) }; break; }
+            let p = placePuzzle(kind, false);
+            if (p) { puzzle = p; objective = { type: 'puzzle', kind }; break; }
+        }
+    }
+    // Kill and puzzle objectives replace the coin quota
+    if (objective && objective.type !== 'boss') goal.required = 0;
+    // Golden (non-objective) puzzle: skipped if this level already has a puzzle objective
+    if (!(objective && objective.type === 'puzzle') && Math.random() < GOLD_PUZZLE_CHANCE) {
+        for (let kind of shuffled(['cover', 'memory', 'defrost'])) {
+            let p = placePuzzle(kind, true);
+            if (p) { puzzle = p; break; }
+        }
+    }
+}
+function spawnGoldChest(x, y, locked) {
+    let gc = { x, y, radius: 25, collected: false, locked: !!locked, pop: locked ? 1 : 0 };
+    goldChests.push(gc); levelChestPossible++;
+    return gc;
+}
+// A gold chest pops out of a solved golden puzzle
+function revealGoldChest(spot, fallbackX, fallbackY) {
+    let gc = spawnGoldChest(spot ? spot.x : fallbackX, spot ? spot.y : fallbackY, false);
+    gc.pop = 0;
+    screenShake = Math.max(screenShake, 8); playSFX('powerup_pickup');
+}
+
+// ---- Objective state ----
+// True while the goal is held shut by this level's kill/puzzle objective
+function objectiveLocksGoal() {
+    if (!objective) return false;
+    if (objective.type === 'kill') return levelEnemiesKilled < objective.need;
+    if (objective.type === 'puzzle') return !puzzleSolved();
+    return false;
+}
+function puzzleSolved() {
+    if (!puzzle) return true;
+    if (puzzle.kind === 'cover') return puzzle.button.pressed;
+    return puzzle.solved;
+}
+// Tagline text for the intro banner
+function objectiveTagline() {
+    if (!objective) return '';
+    if (objective.type === 'boss') return 'Defeat the Boss to Unlock the Goal!';
+    if (objective.type === 'kill') return `Kill ${objective.need} Enemies to Unlock the Goal!`;
+    return 'Solve the Puzzle to Unlock the Goal!';
+}
+// Current HUD box contents: { text, frac, done }. The text is always the level's tagline; the bar and lock icon show progress
+function objectiveStatus() {
+    if (!objective) return null;
+    let text = objectiveTagline();
+    if (objective.type === 'boss') {
+        let n = enemies.reduce((c, e) => c + (e.isBoss ? 1 : 0), 0);
+        return { text, frac: n ? 0 : 1, done: !n };
+    }
+    if (objective.type === 'kill') {
+        let k = Math.min(levelEnemiesKilled, objective.need);
+        return { text, frac: k / objective.need, done: k >= objective.need };
+    }
+    if (puzzleSolved()) return { text, frac: 1, done: true };
+    return { text, frac: objective.kind === 'defrost' ? puzzle.melt / GLACIER_MELT_TIME : 0, done: false };
+}
+// Short label drawn on the locked goal
+function objectiveGoalLabel() {
+    if (objective && objective.type === 'kill') return `${Math.min(levelEnemiesKilled, objective.need)}/${objective.need}`;
+    return '';
+}
+// Shows the objective box in the powerup timer's spot (a live powerup takes priority and hides it)
+function updateObjectiveHUD(force) {
+    let box = domRefs.objectiveIndicator;
+    if (!box) return;
+    let st = (gameState === 'playing' || gameState === 'paused') ? objectiveStatus() : null;
+    let showBox = !!st && objective && objective.introDone && !player.activePowerup;
+    let key = showBox ? st.text + '|' + Math.round(st.frac * 100) + st.done : 'hidden';
+    if (!force && key === objectiveHudKey) return;
+    objectiveHudKey = key;
+    if (!showBox) { box.style.display = 'none'; return; }
+    box.style.display = 'flex';
+    byId('obj-icon').textContent = st.done ? '\u{1F513}' : '\u{1F512}';
+    byId('obj-desc').textContent = st.text;
+    domRefs.objFill.style.width = (st.frac * 100) + '%';
+    domRefs.objFill.style.background = st.done ? '#2ecc71' : '#3aa0ff';
+}
+// Center-screen tagline, which then slides down into the powerup-timer spot and becomes the objective box
+function showObjectiveTagline() {
+    objectiveTimers.forEach(clearTimeout); objectiveTimers = [];
+    let el = domRefs.objectiveAnnouncement;
+    if (!el) return;
+    if (!objective) { el.style.display = 'none'; return; }
+    objective.introDone = false;
+    el.innerText = objectiveTagline();
+    el.classList.remove('show', 'dock');
+    el.style.display = 'block';
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
+    objectiveTimers.push(setTimeout(() => el.classList.add('dock'), 2200));
+    objectiveTimers.push(setTimeout(() => {
+        el.style.display = 'none'; el.classList.remove('show', 'dock');
+        if (objective) { objective.introDone = true; updateObjectiveHUD(true); }
+    }, 2750));
+}
+function clearObjectiveUI() {
+    objectiveTimers.forEach(clearTimeout); objectiveTimers = [];
+    if (domRefs.objectiveAnnouncement) { domRefs.objectiveAnnouncement.style.display = 'none'; domRefs.objectiveAnnouncement.classList.remove('show', 'dock'); }
+    if (domRefs.objectiveIndicator) domRefs.objectiveIndicator.style.display = 'none';
+    objectiveHudKey = '';
+}
+// Clears everything objective-related (new level / back to town)
+function resetObjectives() { objective = null; puzzle = null; goldChests = []; clearObjectiveUI(); }
+
+// ---- Per-frame update ----
+// A short synthesized tone (used by the memory puzzle)
+function playTone(freq, dur, type, vol) {
+    if (!actx || userSettings.sfxVol <= 0) return;
+    let o = actx.createOscillator(), g = actx.createGain();
+    o.type = type || 'triangle'; o.frequency.value = freq;
+    o.connect(g); g.connect(actx.destination);
+    let t = actx.currentTime;
+    g.gain.setValueAtTime(userSettings.sfxVol * (vol || 0.5), t); g.gain.exponentialRampToValueAtTime(0.01, t + dur);
+    o.start(t); o.stop(t + dur);
+}
+function updatePuzzles() {
+    for (let gc of goldChests) { if (gc.pop > 0) gc.pop = Math.max(0, gc.pop - 1 / 40); }
+    if (puzzle) {
+        if (puzzle.kind === 'cover') updateCover(puzzle);
+        else if (puzzle.kind === 'memory') updateMemory(puzzle);
+        else updateDefrost(puzzle);
+    }
+    // Gold chest pickup
+    for (let gc of goldChests) {
+        if (gc.collected || gc.locked) continue;
+        if (dist(player.worldX, player.worldY, gc.x, gc.y) < player.radius + gc.radius) {
+            gc.collected = true; levelChestOpened++; screenShake = 30; playSFX('chest'); grantGold(50);
+            for (let i = 0; i < 20; i++) spawnLoot(gc.x, gc.y, rollItemType(level), (Math.random() - 0.5) * 35, (Math.random() - 0.5) * 35);
+            grantRoguelikeItem(pickTierItem(Math.random() < 0.7 ? 'epic' : 'legendary'));
+            updateHUD(); markCoinsDirty();
+        }
+    }
+}
+function updateCover(p) {
+    let c = p.crate, b = p.button;
+    if (c.respawn > 0) {
+        c.respawn -= 1 / 60;
+        if (c.respawn <= 0) { c.x = c.homeX; c.y = c.homeY; c.vx = c.vy = 0; c.pop = 1; }
+    } else {
+        // The player shoves the crate away
+        let dx = c.x - player.worldX, dy = c.y - player.worldY, d = Math.hypot(dx, dy), min = c.r + player.radius * 0.7;
+        if (d < min && d > 0.001) {
+            let nx = dx / d, ny = dy / d;
+            c.x += nx * (min - d); c.y += ny * (min - d);
+            let push = Math.max(0, player.vx * nx + player.vy * ny);
+            c.vx = Math.max(-9, Math.min(9, c.vx + nx * push * 0.6)); c.vy = Math.max(-9, Math.min(9, c.vy + ny * push * 0.6));
+            player.vx *= 0.88; player.vy *= 0.88;
+        }
+        c.x += c.vx; c.y += c.vy;
+        let over = !isSafe(c.x, c.y) && !isOnDock(c.x, c.y);
+        let fr = over ? 0.75 : 0.9;
+        c.vx *= fr; c.vy *= fr;
+        // Trees, rocks and hives stop it
+        let near = getNearbyTrees(c.x, c.y);
+        for (let i = 0; i < near.length; i++) {
+            let t = near[i], ex = c.x - t.x, ey = c.y - t.y, ed = Math.hypot(ex, ey), m = c.r + t.radius * 0.8;
+            if (ed < m && ed > 0.001) { c.x = t.x + ex / ed * m; c.y = t.y + ey / ed * m; c.vx *= -0.2; c.vy *= -0.2; }
+        }
+        for (let h of hives) {
+            let ex = c.x - h.x, ey = c.y - h.y, ed = Math.hypot(ex, ey), m = c.r + h.radius;
+            if (ed < m && ed > 0.001) { c.x = h.x + ex / ed * m; c.y = h.y + ey / ed * m; c.vx *= -0.2; c.vy *= -0.2; }
+        }
+        let pushed = resolveFenceCollision(c.x, c.y, c.r * 0.8, false);
+        if (pushed.x !== c.x || pushed.y !== c.y) { c.x = pushed.x; c.y = pushed.y; c.vx *= 0.3; c.vy *= 0.3; }
+        // A crate left over a hazard sinks after the same 1.25s the player gets (Wings don't help it)
+        if (over) {
+            c.hazardT += 1 / 60; c.sink = Math.min(1, c.hazardT / 1.25);
+            if (c.hazardT >= 1.25) { spawnSplash(c.x, c.y); c.respawn = 0.6; c.hazardT = 0; c.sink = 0; c.vx = c.vy = 0; }
+        } else { c.hazardT = 0; c.sink = 0; }
+        if (c.pop > 0) c.pop = Math.max(0, c.pop - 1 / 30);
+    }
+    // Anything heavy enough presses the button: the player, the crate, an enemy or a treasure chest
+    let pressed = dist(player.worldX, player.worldY, b.x, b.y) < b.r - 2
+        || (c.respawn <= 0 && dist(c.x, c.y, b.x, b.y) < b.r)
+        || enemies.some(e => dist(e.x, e.y, b.x, b.y) < b.r)
+        || [chest, ...skeletonChests, ...surviveChests, ...goldChests].some(ch => ch && !ch.collected && !ch.locked && dist(ch.x, ch.y, b.x, b.y) < b.r);
+    if (pressed !== b.pressed) { b.pressed = pressed; playTone(pressed ? 180 : 140, 0.12, 'square', 0.35); }
+    if (pressed && p.golden && !p.solved) { p.solved = true; revealGoldChest(p.chestSpot, b.x, b.y + 60); }
+}
+function updateMemory(p) {
+    let dt = 1 / 60;
+    for (let pd of p.pads) { pd.lit = Math.max(0, pd.lit - dt); pd.red = Math.max(0, pd.red - dt); }
+    p.center.glow = p.solved ? Math.min(1, p.center.glow + dt * 2) : Math.max(0, p.center.glow - dt);
+    // Playback: lead-in, then five notes (0.5s on, 0.25s off)
+    if (p.state === 'play') {
+        p.t += dt;
+        let at = p.t - 0.4;
+        if (at >= 0) {
+            let idx = Math.floor(at / 0.75);
+            if (idx >= 5) { p.state = 'input'; p.inputPos = 0; }
+            else if (idx !== p.lastIdx) {
+                p.lastIdx = idx;
+                let pd = p.pads[p.seq[idx]]; pd.lit = 0.5; playTone(MEMORY_NOTES[pd.note], 0.5);
+            }
+        }
+    }
+    let wasDown = p.center.down;
+    p.center.down = dist(player.worldX, player.worldY, p.center.x, p.center.y) < p.center.r - 2;
+    if (p.center.down && !wasDown && !p.solved && p.state !== 'play') {
+        if (!p.seq) p.seq = Array.from({ length: 5 }, () => Math.floor(Math.random() * 4));
+        p.state = 'play'; p.t = 0; p.lastIdx = -1; p.inputPos = 0;
+        playTone(220, 0.15, 'square', 0.3);
+    }
+    for (let pd of p.pads) {
+        let was = pd.down;
+        pd.down = dist(player.worldX, player.worldY, pd.x, pd.y) < pd.r - 2;
+        if (!pd.down || was || p.solved || p.state === 'play') continue;
+        pd.lit = 0.35; playTone(MEMORY_NOTES[pd.note], 0.35);
+        if (p.state !== 'input') continue;
+        if (p.seq[p.inputPos] === pd.note) {
+            p.inputPos++;
+            if (p.inputPos >= 5) {
+                p.solved = true; p.state = 'solved';
+                [0, 2, 3].forEach((n, i) => setTimeout(() => playTone(MEMORY_NOTES[n] * 2, 0.4), 150 + i * 140));
+                screenShake = Math.max(screenShake, 8);
+                if (p.golden) revealGoldChest(p.chestSpot, p.center.x, p.center.y - 60);
+            }
+        } else {
+            // Wrong pad: buzz, and the melody has to be asked for again
+            pd.red = 0.6; playTone(110, 0.3, 'sawtooth', 0.35);
+            p.state = 'idle'; p.inputPos = 0;
+        }
+    }
+}
+function updateDefrost(p) {
+    p.hit = Math.max(0, p.hit - 1 / 20);
+    if (p.solved) return;
+    let hit = false;
+    if (player.activePowerup === 'fire') {
+        let pu = powerupTypesById.get('fire');
+        let facing = (Math.abs(player.vx) + Math.abs(player.vy) > 0.3) ? Math.atan2(player.vy, player.vx) : player.facing;
+        let s = 1 - 0.8 * (p.melt / GLACIER_MELT_TIME);
+        let d = dist(player.worldX, player.worldY, p.x, p.y);
+        if (d < pu.radius + p.radius * s && Math.abs(normalizeAngle(Math.atan2(p.y - player.worldY, p.x - player.worldX) - facing)) <= Math.PI / 2.1) hit = true;
+    }
+    if (hit) { p.melt = Math.min(GLACIER_MELT_TIME, p.melt + 1 / 60); p.hit = 1; if (Math.random() < 0.08) playSFX('splash'); }
+    else if (p.melt > 0) p.melt = Math.max(0, p.melt - GLACIER_REFREEZE / 60);
+    if (p.melt >= GLACIER_MELT_TIME) {
+        p.solved = true; screenShake = Math.max(screenShake, 10); playSFX('splash'); playSFX('powerup_pickup');
+        if (p.chest) p.chest.locked = false;
+    }
+    // Objective glacier: the fire powerup comes back 20s after being picked up
+    if (!p.golden) {
+        if (powerups.some(pw => pw.defrost && !pw.collected)) p.fireTimer = DEFROST_FIRE_RESPAWN;
+        else { p.fireTimer -= 1 / 60; if (p.fireTimer <= 0) p.fireTimer = spawnDefrostFire(p) ? DEFROST_FIRE_RESPAWN : 1; } // no room: retry in 1s
+    }
+}
+// The glacier is solid until it melts: pushes the player out of its (shrinking) body
+function resolveGlacierCollision() {
+    if (!puzzle || puzzle.kind !== 'defrost' || puzzle.solved) return;
+    let p = puzzle, s = 1 - 0.8 * (p.melt / GLACIER_MELT_TIME);
+    let dx = player.worldX - p.x, dy = player.worldY - p.y, d = Math.hypot(dx, dy), m = p.radius * 0.72 * s + player.radius * 0.4;
+    if (d < m && d > 0.001) { player.worldX = p.x + dx / d * m; player.worldY = p.y + dy / d * m; player.vx *= 0.6; player.vy *= 0.6; }
+}
+
+// ---- Drawing ----
+// Carved stone button; `light` is 0..1 glow of the green light, `down` sinks the plate
+function drawStoneButton(ctx, x, y, r, down, light, golden, redFlash) {
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(0, r * 0.35, r * 1.05, r * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+    let lift = down ? 2 : 7;
+    // Stone base ring
+    ctx.fillStyle = golden ? '#8a6a1a' : '#4a4d55'; ctx.beginPath(); ctx.ellipse(0, 4, r, r * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = golden ? '#b8901f' : '#6b6f78'; ctx.fillRect(-r, -lift + 4, r * 2, lift);
+    ctx.beginPath(); ctx.ellipse(0, 4, r, r * 0.62, 0, 0, Math.PI); ctx.fill();
+    // Top plate
+    let g = ctx.createLinearGradient(0, -lift - r * 0.6, 0, -lift + r * 0.6);
+    g.addColorStop(0, golden ? '#ffe27a' : '#a9adb6'); g.addColorStop(1, golden ? '#c9962a' : '#7d818b');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 4 - lift, r, r * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = golden ? '#6b4e0a' : '#3a3c42'; ctx.lineWidth = 2; ctx.stroke();
+    // Chips in the stone
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1; ctx.beginPath();
+    ctx.moveTo(-r * 0.6, 4 - lift - 2); ctx.lineTo(-r * 0.35, 4 - lift + 2); ctx.moveTo(r * 0.5, 4 - lift + 3); ctx.lineTo(r * 0.7, 4 - lift); ctx.stroke();
+    // Green light in the middle
+    if (light !== null) {
+        let cy = 4 - lift, lr = r * 0.3;
+        if (light > 0) { ctx.save(); ctx.globalAlpha = 0.55 * light; ctx.fillStyle = redFlash > 0 ? '#ff4d4d' : '#4cff7a'; ctx.beginPath(); ctx.arc(0, cy, lr * 2.6, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+        ctx.fillStyle = redFlash > 0 ? '#ff4d4d' : (light > 0 ? '#7dffa0' : '#1d4a2b');
+        ctx.beginPath(); ctx.ellipse(0, cy, lr, lr * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#14301e'; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    ctx.restore();
+}
+// The archaic eighth-note carving on the center stone; glows white once solved
+function drawNoteStone(ctx, p, now) {
+    let c = p.center;
+    ctx.save(); ctx.translate(c.x, c.y);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(0, c.r * 0.35, c.r * 1.1, c.r * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+    let lift = c.down ? 2 : 8, golden = p.golden;
+    ctx.fillStyle = golden ? '#8a6a1a' : '#4a4d55'; ctx.beginPath(); ctx.ellipse(0, 4, c.r, c.r * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = golden ? '#b8901f' : '#6b6f78'; ctx.fillRect(-c.r, -lift + 4, c.r * 2, lift); ctx.beginPath(); ctx.ellipse(0, 4, c.r, c.r * 0.62, 0, 0, Math.PI); ctx.fill();
+    let g = ctx.createLinearGradient(0, -lift - c.r * 0.6, 0, -lift + c.r * 0.6);
+    g.addColorStop(0, golden ? '#ffe27a' : '#b4b8c1'); g.addColorStop(1, golden ? '#c9962a' : '#82868f');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 4 - lift, c.r, c.r * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = golden ? '#6b4e0a' : '#3a3c42'; ctx.lineWidth = 2; ctx.stroke();
+    // Engraved ring + note
+    ctx.strokeStyle = 'rgba(40,42,50,0.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 4 - lift, c.r * 0.82, c.r * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
+    let glow = c.glow;
+    ctx.translate(0, 4 - lift);
+    ctx.scale(1, 0.8);
+    if (glow > 0) { ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 16 * glow; }
+    ctx.strokeStyle = glow > 0 ? `rgba(255,255,255,${0.35 + 0.65 * glow})` : '#33353d';
+    ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.ellipse(-5, 7, 5.5, 4, -0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, 6); ctx.lineTo(0, -12); ctx.bezierCurveTo(9, -10, 10, -2, 6, 3); ctx.stroke();
+    ctx.restore();
+}
+// Wooden crate; sinks and fades while over a hazard
+function drawCrate(ctx, c) {
+    if (c.respawn > 0) return;
+    let s = (1 - c.sink * 0.55) * (c.pop > 0 ? 1 + c.pop * 0.25 : 1);
+    ctx.save(); ctx.translate(c.x, c.y + c.sink * 8);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(0, c.r * 0.9, c.r * 1.05 * s, c.r * 0.45 * s, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1 - c.sink * 0.6; ctx.scale(s, s);
+    let w = c.r;
+    ctx.fillStyle = '#b07a35'; ctx.fillRect(-w, -w * 1.05, w * 2, w * 2);
+    ctx.fillStyle = '#c98f44'; ctx.fillRect(-w, -w * 1.05, w * 2, w * 0.5);
+    ctx.strokeStyle = '#5c3a14'; ctx.lineWidth = 2.5; ctx.strokeRect(-w, -w * 1.05, w * 2, w * 2);
+    ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let i = 1; i < 4; i++) { let yy = -w * 1.05 + (w * 2) * i / 4; ctx.moveTo(-w, yy); ctx.lineTo(w, yy); }
+    ctx.stroke();
+    ctx.lineWidth = 4; ctx.strokeStyle = '#7a4d1c';
+    ctx.beginPath(); ctx.moveTo(-w + 3, -w * 1.05 + 3); ctx.lineTo(w - 3, w * 0.95 - 3); ctx.moveTo(w - 3, -w * 1.05 + 3); ctx.lineTo(-w + 3, w * 0.95 - 3); ctx.stroke();
+    ctx.fillStyle = '#d8d8d8';
+    for (let sx of [-1, 1]) for (let sy of [-1, 1]) { ctx.beginPath(); ctx.arc(sx * (w - 4), -w * 0.05 + sy * (w - 4), 1.8, 0, Math.PI * 2); ctx.fill(); }
+    if (c.sink > 0) { ctx.fillStyle = `rgba(80,160,220,${0.4 * c.sink})`; ctx.fillRect(-w, -w * 1.05, w * 2, w * 2); }
+    ctx.restore();
+}
+// Gold chest, styled after the bone chest but in polished gold
+function drawGoldChest(ctx, c, now) {
+    let bob = c.pop > 0 ? -Math.sin(c.pop * Math.PI) * 22 : 0;
+    if (!c.collected) {
+        ctx.save(); ctx.globalAlpha = (c.locked ? 0.1 : 0.2) + 0.1 * Math.sin(now / 350); ctx.fillStyle = '#ffd24a';
+        ctx.beginPath(); ctx.arc(c.x, c.y + bob, c.radius * 1.9, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+    drawGroundShadow(ctx, c.x, c.y + c.radius, c.radius, c.radius * 0.5);
+    let x = c.x, y = c.y + bob, r = c.radius;
+    if (!c.collected) {
+        ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.roundRect(x - r, y - r * 0.5, r * 2, r * 1.5, 5); ctx.fill();
+        ctx.fillStyle = '#ffe27a'; ctx.beginPath(); ctx.roundRect(x - r, y - r * 0.5, r * 2, r * 0.5, [5, 5, 0, 0]); ctx.fill();
+        ctx.strokeStyle = '#8a6200'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.roundRect(x - r, y - r * 0.5, r * 2, r * 1.5, 5); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x - r * 0.5, y - r * 0.5); ctx.lineTo(x - r * 0.5, y + r); ctx.moveTo(x + r * 0.5, y - r * 0.5); ctx.lineTo(x + r * 0.5, y + r); ctx.stroke();
+        ctx.fillStyle = '#a67c00'; ctx.fillRect(x - r, y, r * 2, 4);
+        // Jeweled lock plate
+        ctx.fillStyle = '#5a3d00'; ctx.beginPath(); ctx.arc(x, y - 2, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffe27a'; ctx.beginPath(); ctx.arc(x, y - 3, 4.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.arc(x, y - 3, 1.8, 0, Math.PI * 2); ctx.fill();
+        // Twinkle
+        let tw = 0.5 + 0.5 * Math.sin(now / 260 + x);
+        ctx.fillStyle = `rgba(255,255,255,${0.35 + 0.5 * tw})`;
+        let sx = x + r * 0.55, sy = y - r * 0.25;
+        ctx.beginPath(); ctx.moveTo(sx, sy - 5 * tw - 1); ctx.lineTo(sx + 1.3, sy); ctx.lineTo(sx, sy + 5 * tw + 1); ctx.lineTo(sx - 1.3, sy); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(sx - 5 * tw - 1, sy); ctx.lineTo(sx, sy + 1.3); ctx.lineTo(sx + 5 * tw + 1, sy); ctx.lineTo(sx, sy - 1.3); ctx.closePath(); ctx.fill();
+    } else {
+        ctx.fillStyle = '#c99a1a'; ctx.beginPath(); ctx.roundRect(x - r, y - r * 1.5, r * 2, r, 5); ctx.fill();
+        ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.roundRect(x - r, y - r * 0.5, r * 2, r * 1.5, 5); ctx.fill();
+        ctx.fillStyle = '#7a5a00'; ctx.fillRect(x - r + 3, y - r * 0.5 + 3, r * 2 - 6, r * 1.5 - 10);
+    }
+}
+// ----- The glacier -----
+// A tall faceted ice mass: back and front rows of crystal spires on an ice shelf, the thing frozen inside showing
+// through, frost mist at the base. While fire hits it, it glows warm, steams and drips; as it melts it shrinks
+// toward a fifth of its size, cracks, and leaves a spreading puddle.
+const GLACIER_SPIRES = [
+    // x offset (in radii), half-width, height (in radii), row (0 = back, 1 = front), shade
+    { x: -0.70, w: 0.26, h: 0.72, row: 0, sh: 0.0 }, { x: -0.18, w: 0.34, h: 1.28, row: 0, sh: 0.1 }, { x: 0.40, w: 0.30, h: 1.0, row: 0, sh: 0.05 }, { x: 0.78, w: 0.22, h: 0.62, row: 0, sh: 0.0 },
+    { x: -0.52, w: 0.30, h: 0.95, row: 1, sh: 0.15 }, { x: 0.02, w: 0.36, h: 1.12, row: 1, sh: 0.25 }, { x: 0.55, w: 0.28, h: 0.78, row: 1, sh: 0.2 }, { x: -0.88, w: 0.18, h: 0.45, row: 1, sh: 0.1 }, { x: 0.92, w: 0.17, h: 0.42, row: 1, sh: 0.1 }
+];
+function drawGlacier(ctx, p, now) {
+    let k = p.melt / GLACIER_MELT_TIME;
+    let s = 1 - 0.8 * k;
+    let R = p.radius, wet = k;
+    ctx.save(); ctx.translate(p.x, p.y);
+    let gy = R * 0.42;   // ground line
+    // Meltwater puddle grows as the ice shrinks
+    if (wet > 0 || p.solved) {
+        let pr = R * (0.7 + 0.55 * Math.max(wet, p.solved ? 1 : 0));
+        ctx.fillStyle = 'rgba(120,200,240,0.35)'; ctx.beginPath(); ctx.ellipse(0, gy, pr, pr * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(220,245,255,0.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, gy, pr * (0.7 + 0.08 * Math.sin(now / 300)), pr * 0.25, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(0, gy, R * 0.95 * s, R * 0.34 * s, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.translate(0, gy); ctx.scale(s, s);
+    // The thing frozen inside (a gold chest is drawn by the chest code; this is the cold glow behind it)
+    let glow = ctx.createRadialGradient(0, -R * 0.45, 4, 0, -R * 0.45, R * 0.95);
+    glow.addColorStop(0, 'rgba(210,248,255,0.55)'); glow.addColorStop(1, 'rgba(120,200,240,0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, -R * 0.45, R * 0.95, 0, Math.PI * 2); ctx.fill();
+    // Ice shelf at the base
+    let shelf = ctx.createLinearGradient(0, -R * 0.35, 0, R * 0.05);
+    shelf.addColorStop(0, '#d9f6ff'); shelf.addColorStop(1, '#5aa9cf');
+    ctx.fillStyle = shelf; ctx.strokeStyle = '#2f7aa3'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-R * 1.0, 0); ctx.lineTo(-R * 0.88, -R * 0.3); ctx.lineTo(-R * 0.4, -R * 0.42); ctx.lineTo(R * 0.4, -R * 0.42); ctx.lineTo(R * 0.88, -R * 0.3); ctx.lineTo(R * 1.0, 0);
+    ctx.lineTo(R * 0.6, R * 0.12); ctx.lineTo(-R * 0.6, R * 0.12); ctx.closePath(); ctx.globalAlpha = 0.9; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+    // Crystal spires: left face light, right face deep blue; back row is paler and more see-through
+    for (let sp of GLACIER_SPIRES) {
+        let bx = sp.x * R, hw = sp.w * R, top = -sp.h * R, back = sp.row === 0;
+        let lean = sp.x * R * 0.06;
+        let a = back ? 0.72 : 0.84;
+        let lf = ctx.createLinearGradient(bx - hw, top, bx, 0);
+        lf.addColorStop(0, back ? '#f4fdff' : '#ffffff'); lf.addColorStop(1, back ? '#9fd8ee' : '#7cc6e6');
+        let rf = ctx.createLinearGradient(bx, top, bx + hw, 0);
+        rf.addColorStop(0, back ? '#8fcbe5' : '#5db3dd'); rf.addColorStop(1, back ? '#4b97c0' : '#2f6fa0');
+        ctx.globalAlpha = a;
+        ctx.fillStyle = lf; ctx.beginPath(); ctx.moveTo(bx - hw, -R * 0.1); ctx.lineTo(bx - hw * 0.7, top * 0.55); ctx.lineTo(bx + lean, top); ctx.lineTo(bx + lean * 0.3, -R * 0.1); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = rf; ctx.beginPath(); ctx.moveTo(bx + lean * 0.3, -R * 0.1); ctx.lineTo(bx + lean, top); ctx.lineTo(bx + hw * 0.8, top * 0.5); ctx.lineTo(bx + hw, -R * 0.1); ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = back ? 'rgba(47,122,163,0.7)' : '#2f7aa3'; ctx.lineWidth = 1.6; ctx.lineJoin = 'round';
+        ctx.beginPath(); ctx.moveTo(bx - hw, -R * 0.1); ctx.lineTo(bx - hw * 0.7, top * 0.55); ctx.lineTo(bx + lean, top); ctx.lineTo(bx + hw * 0.8, top * 0.5); ctx.lineTo(bx + hw, -R * 0.1); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(bx + lean, top); ctx.lineTo(bx + lean * 0.3, -R * 0.1); ctx.stroke();
+        // Inner facet highlight
+        ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.2; ctx.beginPath();
+        ctx.moveTo(bx - hw * 0.4, top * 0.45); ctx.lineTo(bx - hw * 0.05 + lean, top * 0.86); ctx.stroke();
+    }
+    // Cracks widen as it melts
+    let cracks = Math.floor(k * 7);
+    if (cracks > 0) {
+        ctx.strokeStyle = 'rgba(20,70,110,0.75)'; ctx.lineWidth = 1.4; ctx.beginPath();
+        for (let i = 0; i < cracks; i++) {
+            let cx = (((i * 37) % 17) / 17 - 0.5) * R * 1.3, cy = -R * (0.2 + ((i * 53) % 11) / 11 * 0.7);
+            ctx.moveTo(cx, cy); ctx.lineTo(cx + 7, cy - 9); ctx.lineTo(cx + 2, cy - 17); ctx.lineTo(cx + 9, cy - 24);
+        }
+        ctx.stroke();
+    }
+    // Glints on the tips
+    for (let i = 0; i < GLACIER_SPIRES.length; i += 2) {
+        let sp = GLACIER_SPIRES[i], tw = 0.5 + 0.5 * Math.sin(now / 280 + i * 1.7);
+        let gx = sp.x * R, gyy = -sp.h * R + 4;
+        ctx.fillStyle = `rgba(255,255,255,${0.35 + 0.6 * tw})`;
+        let L = 3 + 5 * tw;
+        ctx.beginPath(); ctx.moveTo(gx, gyy - L); ctx.lineTo(gx + 1.4, gyy); ctx.lineTo(gx, gyy + L); ctx.lineTo(gx - 1.4, gyy); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(gx - L, gyy); ctx.lineTo(gx, gyy + 1.4); ctx.lineTo(gx + L, gyy); ctx.lineTo(gx, gyy - 1.4); ctx.closePath(); ctx.fill();
+    }
+    // Frost mist rolling off the base
+    ctx.fillStyle = `rgba(235,250,255,${0.22 + 0.08 * Math.sin(now / 500)})`;
+    ctx.beginPath(); ctx.ellipse(0, R * 0.05, R * 1.05, R * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+    // Fire contact: warm glow, steam and drips
+    if (p.hit > 0) {
+        let h = p.hit;
+        let warm = ctx.createRadialGradient(0, -R * 0.4, 6, 0, -R * 0.4, R * 1.1);
+        warm.addColorStop(0, `rgba(255,170,80,${0.45 * h})`); warm.addColorStop(1, 'rgba(255,120,40,0)');
+        ctx.fillStyle = warm; ctx.beginPath(); ctx.arc(0, -R * 0.4, R * 1.1, 0, Math.PI * 2); ctx.fill();
+        for (let i = 0; i < 7; i++) {
+            let ph = ((now / 900) + i / 7) % 1;
+            let sx = (((i * 29) % 13) / 13 - 0.5) * R * 1.4, sy = -R * 0.3 - ph * R * 1.1;
+            ctx.fillStyle = `rgba(255,255,255,${0.5 * h * (1 - ph)})`; ctx.beginPath(); ctx.arc(sx + Math.sin(now / 240 + i) * 5, sy, 5 + ph * 9, 0, Math.PI * 2); ctx.fill();
+        }
+        for (let i = 0; i < 5; i++) {
+            let ph = ((now / 520) + i / 5) % 1;
+            let dx = (((i * 41) % 11) / 11 - 0.5) * R * 1.5, dy = -R * 0.45 + ph * R * 0.5;
+            ctx.fillStyle = `rgba(150,215,255,${0.9 * h * (1 - ph * 0.6)})`; ctx.beginPath(); ctx.ellipse(dx, dy, 2, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+        }
+    }
+    ctx.restore();
+}
+
 // Builds a new level: resets world state, picks the theme, generates land, hazards, fences, items and enemies
 function generateLevel() {
     items = []; enemies = []; trees = []; hives = []; decorations = []; projectiles = []; icicles = []; iceBlocks = [];
@@ -3031,6 +3639,7 @@ function generateLevel() {
     levelItemsWon = [];
     lastCountdownSecond = -1;
     musicSped = false;
+    resetObjectives();
     if (domRefs.timeCountdown) domRefs.timeCountdown.style.display = 'none';
     updateHazardVignette(0);
     // Roguelite: every level, re-spawn the player's earned companion slimes fresh
@@ -3145,6 +3754,19 @@ function generateLevel() {
     spawnHazardDocks(hazardClusters);
     // Rare traveling traders: same land-hex-placement pattern as fishingScene above
     spawnRareTrader();
+    // This stage's boss, themed to whichever theme actually ended up active this level. Which enemy slot (if any)
+    // holds it is rolled up front, because a boss stage's objective (defeat it) outranks every other objective.
+    let totalEnemies = Math.floor(scaledLevel * 1.5) + 2;
+    let stageBossId = bossIdByThemeIndex[themes.indexOf(currentTheme)];
+    let stageBossChance = stageBossId ? bossChanceForLevel(level) : 0;
+    let forceAllSlotsBoss = level >= 50;
+    let bossSlot = -1;
+    if (stageBossChance > 0 && !forceAllSlotsBoss) {
+        for (let i = 0; i < totalEnemies; i++) { if (Math.random() < stageBossChance) { bossSlot = i; break; } }
+    }
+    let levelHasBoss = stageBossChance > 0 && (forceAllSlotsBoss || bossSlot >= 0);
+    // Objective (boss / kill / puzzle) and golden puzzle placement; must happen before trees and coins fill the land
+    setupObjectives(levelHasBoss, false, totalEnemies);
     // ---- Single-element scatter: every remaining empty land hex rolls independently for a tree/rock or a coin ----
     let openTiles = landHexList.filter(t => !t.element && dist(t.x, t.y, 0, 0) >= 200 &&
         dist(t.x, t.y, goal.x, goal.y) >= goal.radius + 50 &&
@@ -3167,17 +3789,9 @@ function generateLevel() {
     buildTreeGrid();
     let baseSpeed = 1.5 + (scaledLevel * 0.1);
     let shooterCount = 0; let mimicSpawned = false;
-    let totalEnemies = Math.floor(scaledLevel * 1.5) + 2;
-    // This stage's boss, themed to whichever theme actually ended up active this level
-    let stageBossId = bossIdByThemeIndex[themes.indexOf(currentTheme)];
-    let stageBossChance = stageBossId ? bossChanceForLevel(level) : 0;
-    // BUG FIX: this used to be rolled independently for every one of up to ~32 enemy slots below
-    let bossSlotClaimed = false;
-    let forceAllSlotsBoss = level >= 50;
     for(let i=0; i < totalEnemies; i++) {
-        let spawnBossThisSlot = stageBossChance > 0 && (forceAllSlotsBoss || (!bossSlotClaimed && Math.random() < stageBossChance));
+        let spawnBossThisSlot = stageBossChance > 0 && (forceAllSlotsBoss || i === bossSlot);
         if (spawnBossThisSlot) {
-            bossSlotClaimed = true;
             let bDef = bossDB[stageBossId];
             let bPos = getValidSpawn(350, bDef.radius);
             let boss = {
@@ -3219,6 +3833,7 @@ function generateLevel() {
         let pos = getValidSpawn(200, 20);
         powerups.push({ x: pos.x, y: pos.y, radius: 20, typeId: powerupTypes[Math.floor(Math.random() * powerupTypes.length)].id, collected: false, spawnSeed: Math.random()*1000 });
     }
+    showObjectiveTagline();
     updateHUD();
     updateItemsHUD();
 }
@@ -3289,6 +3904,8 @@ function generateSurvivalLevel() {
     }
     // A Survival stage standing in for a level that would've had a rare trader still gets one - see spawnRareTrader
     spawnRareTrader();
+    // Survive stages never have an objective, but can still hold a golden puzzle
+    setupObjectives(false, true, 0);
     // Sparse trees/rocks for cover and visual interest, kept away from the very center so the goal area stays clear
     for (let tile of landHexList) {
         if (tile.element) continue;
@@ -4730,6 +5347,8 @@ function updateHUD() {
         domRefs.puFill.style.width = Math.max(0, (player.powerupTimeLeft / player.powerupDuration) * 100) + '%';
         domRefs.puFill.style.background = pu.color;
     } else { domRefs.powerupIndicator.style.display = 'none'; }
+    // A live powerup hides the objective box; it returns when the powerup ends
+    updateObjectiveHUD(true);
 }
 // Level 50+ boss-gauntlet stages have no countdown (see isBossGauntletLevel)
 let gauntletBarLockedState = null;
@@ -5303,6 +5922,10 @@ function update() {
                 player.powerupTimeLeft -= 1/60;
                 if (player.powerupTimeLeft <= 0) { player.activePowerup = null; updateHUD(); } else { applyPowerupEffect(); updatePowerupBarOnly(); }
             }
+            // Objective puzzles (button/crate, memory pads, glacier) and the objective HUD box
+            updatePuzzles();
+            resolveGlacierCollision();
+            updateObjectiveHUD();
             if (chest && !chest.collected && dist(player.worldX, player.worldY, chest.x, chest.y) < player.radius + chest.radius) {
                 chest.collected = true; levelChestOpened++; screenShake = 30; playSFX('chest'); grantGold(50); if (!isSurvivalLevel) goal.collected = Math.min(goal.required, goal.collected + 50);
                 for(let i=0; i<20; i++) spawnLoot(chest.x, chest.y, rollItemType(level), (Math.random()-0.5)*35, (Math.random()-0.5)*35);
@@ -5630,7 +6253,7 @@ function update() {
                     player.worldX += Math.cos(angle) * overlap; player.worldY += Math.sin(angle) * overlap; player.vx *= 0.6; player.vy *= 0.6;
                 }
             }
-            if (goal.active && goal.collected >= goal.required && !enemies.some(en => en.isBoss) && dist(player.worldX, player.worldY, goal.x, goal.y) < player.radius + goal.radius - 10) {
+            if (goal.active && goal.collected >= goal.required && !enemies.some(en => en.isBoss) && !objectiveLocksGoal() && dist(player.worldX, player.worldY, goal.x, goal.y) < player.radius + goal.radius - 10) {
                 gameState = 'level_end';
                 recordLevelReached();
                 // Survive stages' reward now comes from the two chests spawned flanking the goal once the timer ran out
@@ -7004,6 +7627,20 @@ function draw() {
     if (chest && isOnScreen(chest.x + tiltX, chest.y + tiltY, cullBuffer)) pushRQ('chest', chest, chest.y + (chest.radius || 0));
     for (let i = 0; i < skeletonChests.length; i++) { let sc = skeletonChests[i]; if (isOnScreen(sc.x + tiltX, sc.y + tiltY, cullBuffer)) pushRQ('skeletonchest', sc, sc.y + (sc.radius || 0)); }
     for (let i = 0; i < surviveChests.length; i++) { let sv = surviveChests[i]; if (isOnScreen(sv.x + tiltX, sv.y + tiltY, cullBuffer)) pushRQ('chest', sv, sv.y + (sv.radius || 0)); }
+    // Objective puzzle pieces and gold chests
+    for (let i = 0; i < goldChests.length; i++) { let gc = goldChests[i]; if (isOnScreen(gc.x + tiltX, gc.y + tiltY, cullBuffer)) pushRQ('goldchest', gc, gc.y + gc.radius); }
+    if (puzzle) {
+        if (puzzle.kind === 'cover') {
+            let b = puzzle.button, c = puzzle.crate;
+            if (isOnScreen(b.x + tiltX, b.y + tiltY, cullBuffer)) pushRQ('pzbutton', b, b.y - 40);
+            if (isOnScreen(c.x + tiltX, c.y + tiltY, cullBuffer)) pushRQ('pzcrate', c, c.y + c.r);
+        } else if (puzzle.kind === 'memory') {
+            if (isOnScreen(puzzle.center.x + tiltX, puzzle.center.y + tiltY, cullBuffer)) {
+                pushRQ('pznote', puzzle, puzzle.center.y - 40);
+                for (let pd of puzzle.pads) pushRQ('pzpad', pd, pd.y - 40);
+            }
+        } else if (!puzzle.solved && isOnScreen(puzzle.x + tiltX, puzzle.y + tiltY, cullBuffer + puzzle.radius)) pushRQ('pzglacier', puzzle, puzzle.y + puzzle.radius * 0.6);
+    }
     if (fishingScene && isOnScreen(fishingScene.x + tiltX, fishingScene.y + tiltY, cullBuffer)) pushRQ('fishingScene', fishingScene, fishingScene.y + 20);
     for (let i = 0; i < docks.length; i++) { let dk = docks[i]; if (isOnScreen(dk.x + tiltX, dk.y + tiltY, cullBuffer)) pushRQ('dock', dk, dk.y - 5); }
     if (skinTrader && isOnScreen(skinTrader.x + tiltX, skinTrader.y + tiltY, cullBuffer)) pushRQ('skinTrader', skinTrader, skinTrader.y + 20);
@@ -7016,9 +7653,10 @@ function draw() {
     if (goal.active) {
         let bossesRemaining = enemies.reduce((n, en) => n + (en.isBoss ? 1 : 0), 0);
         let coinsLocked = goal.collected < goal.required;
-        let isLocked = coinsLocked || bossesRemaining > 0; let pulse = isLocked ? 0 : Math.sin(Date.now() / 150) * 8;
+        let objLocked = objectiveLocksGoal();
+        let isLocked = coinsLocked || bossesRemaining > 0 || objLocked; let pulse = isLocked ? 0 : Math.sin(Date.now() / 150) * 8;
         // Once the coin quota is met (or there wasn't one, e.g. boss-gauntlet stages)
-        let lockLabel = coinsLocked ? `${goal.collected}/${goal.required}` : `${bossesRemaining} left`;
+        let lockLabel = coinsLocked ? `${goal.collected}/${goal.required}` : (bossesRemaining > 0 ? `${bossesRemaining} left` : objectiveGoalLabel());
         ctx.save(); ctx.translate(goal.x, goal.y);
         ctx.fillStyle = 'rgba(0, 0, 0, 0.4)'; ctx.beginPath(); ctx.ellipse(0, 15, goal.radius, goal.radius * 0.5, 0, 0, Math.PI*2); ctx.fill();
         if (player.color === 'glitch') {
@@ -7342,6 +7980,12 @@ function draw() {
                 ctx.fillStyle = '#7a7565'; ctx.fillRect(c.x - c.radius + 3, c.y - c.radius*0.5 + 3, c.radius*2 - 6, c.radius*1.5 - 10);
             }
         }
+        else if (item.type === 'goldchest') { drawGoldChest(ctx, item.obj, Date.now()); }
+        else if (item.type === 'pzbutton') { let b = item.obj; drawStoneButton(ctx, b.x, b.y, b.r, b.pressed, b.pressed ? 1 : 0, puzzle && puzzle.golden, 0); }
+        else if (item.type === 'pzcrate') { drawCrate(ctx, item.obj); }
+        else if (item.type === 'pznote') { drawNoteStone(ctx, item.obj, Date.now()); }
+        else if (item.type === 'pzpad') { let pd = item.obj; drawStoneButton(ctx, pd.x, pd.y, pd.r, pd.down, pd.red > 0 ? 0.6 : Math.min(1, pd.lit * 3), puzzle && puzzle.golden, pd.red); }
+        else if (item.type === 'pzglacier') { drawGlacier(ctx, item.obj, Date.now()); }
         else if (item.type === 'fishingScene') {
             let fs = item.obj;
             drawFishingScene(fs.x, fs.y, fs.faceLeft, fs.seed);
@@ -7648,7 +8292,7 @@ function draw() {
     if (gameState === 'playing' && goal.active && (isBossGauntletLevel || timeLeft <= MAX_TIME / 2)) {
         const screenBuffer = 50;
         if (goal.x < camera.x - screenBuffer || goal.x > camera.x + canvas.width + screenBuffer || goal.y < camera.y - screenBuffer || goal.y > camera.y + canvas.height + screenBuffer) {
-            let goalLocked = goal.collected < goal.required || enemies.some(en => en.isBoss);
+            let goalLocked = goal.collected < goal.required || enemies.some(en => en.isBoss) || objectiveLocksGoal();
             let angle = Math.atan2(goal.y - player.worldY, goal.x - player.worldX);
             let radius = Math.min(canvas.width / 2, canvas.height / 2) - 40;
             ctx.save();
@@ -7747,6 +8391,7 @@ function resetGame() {
     levelItemsWon = [];
     clearTimeout(surviveAnnounceTimeout);
     if (domRefs.surviveAnnouncement) { domRefs.surviveAnnouncement.classList.remove('show'); domRefs.surviveAnnouncement.style.display = 'none'; }
+    resetObjectives();
     updateItemsHUD();
     byId('hazard-warning').style.display = 'none';
     lastCountdownSecond = -1;
@@ -9830,6 +10475,7 @@ function tApply(m) {
     tCloseDlg();
     hexTiles = m.land; landHexList = m.tiles.filter(t => t.type !== 'hole'); holeHexList = m.tiles.filter(t => t.type === 'hole'); borderHexList = [];
     items = []; enemies = []; trees = []; hives = []; decorations = []; projectiles = []; icicles = []; iceBlocks = []; flameParticles = []; leaves = []; splashes = []; powerups = [];
+    resetObjectives();
     chest = null; fishingScene = null; skeletonChests = []; surviveChests = []; skinTrader = null; goldTrader = null; docks = []; fences = []; companions = []; royalJellySlimes = []; acidTrail = [];
     goal.active = false; currentTheme = themes[0]; document.body.style.setProperty('--bg-color', tloc !== 'town' ? '#000' : currentTheme.bg);
     buildLandTileGrid(); buildTreeGrid();
