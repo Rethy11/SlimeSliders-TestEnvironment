@@ -6212,7 +6212,7 @@ function update() {
                 let tg = bossTelegraphs[i];
                 tg.timer--;
                 if (tg.timer <= 0) {
-                    if (dist(player.worldX, player.worldY, tg.x, tg.y) < player.radius + tg.radius) {
+                    if (!tg.warningOnly && dist(player.worldX, player.worldY, tg.x, tg.y) < player.radius + tg.radius) {
                         if (player.activePowerup === 'rampage') {  }  // rampage tanks the slam
                         else if (isPlayerInvulnerable()) {  }  // i-frames tank it too
                         else triggerGameOver('boss_' + tg.bossId);
