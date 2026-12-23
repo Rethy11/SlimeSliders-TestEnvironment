@@ -3029,8 +3029,7 @@ function spawnSkeletonChests() {
 // Boss stages count as an objective too and always win. Survive stages and Endless Waves never get one.
 const OBJECTIVE_CHANCE = 0.12;     // per eligible level (level 2+, no boss, not a Survive stage)
 const GOLD_PUZZLE_CHANCE = 0.20;   // any stage, Survive stages included
-const GLACIER_MELT_TIME = 3;       // seconds of fire needed to melt a glacier
-const GLACIER_REFREEZE = 0.5;      // melt progress lost per second while no fire is hitting it
+const GLACIER_MELT_TIME = 2;       // seconds of fire needed to melt a glacier
 const DEFROST_FIRE_RESPAWN = 20;   // seconds before a picked-up fire powerup is replaced
 const MEMORY_NOTES = [261.63, 293.66, 329.63, 349.23];  // do re mi fa
 // (var, not let: updateHUD can run before this point of the script during load)
@@ -3067,32 +3066,49 @@ function shuffled(arr) { let a = arr.slice(); for (let i = a.length - 1; i > 0; 
 function reserveTile(t) { if (t) t.element = { type: 'puzzle' }; }
 
 // ---- Placement ----
-// Cover-the-button: a stone button plus a crate within 4 tiles. Gives up after 1 try + 10 retries.
+// Cover-the-buttons: objective = 1-3 buttons with as many crates; golden = 2-3 buttons with one crate fewer.
 function placeCoverPuzzle(golden) {
     let buttonTiles = landHexList.filter(t => puzzleTileOk(t) && tileNeighbors(t).some(isOpenLand));
     if (!buttonTiles.length) return null;
-    for (let attempt = 0; attempt < 11; attempt++) {
-        let bt = buttonTiles[Math.floor(Math.random() * buttonTiles.length)];
-        if (!isOpenLand(bt)) continue;
-        // The crate may sit next to the button but never on it, and needs room to be pushed
-        let crateTiles = landHexList.filter(t => t !== bt && puzzleTileOk(t) && hexDist(t, bt) <= 4 && tileNeighbors(t).some(isOpenLand) && sameLandPatch(t, bt));
-        if (!crateTiles.length) continue;
-        let ct = crateTiles[Math.floor(Math.random() * crateTiles.length)];
-        reserveTile(bt); reserveTile(ct);
-        // Keep one open neighbour for the button (a golden chest pops out there) and one for the crate (so it can be pushed),
-        // so scattered trees can never fill them in
-        let spot = tileNeighbors(bt).filter(isOpenLand)[0] || null;
-        if (spot) reserveTile(spot);
-        let crateRoom = tileNeighbors(ct).filter(isOpenLand)[0];
-        if (crateRoom) reserveTile(crateRoom);
-        return {
-            kind: 'cover', golden, solved: false,
-            button: { x: bt.x, y: bt.y, r: 26, pressed: false },
-            crate: { x: ct.x, y: ct.y, homeX: ct.x, homeY: ct.y, r: 22, vx: 0, vy: 0, hazardT: 0, sink: 0, respawn: 0, pop: 0 },
-            chestSpot: spot
-        };
+    let min = golden ? 2 : 1;
+    let wanted = min + Math.floor(Math.random() * (golden ? 2 : 3));
+    // A cramped map falls back to fewer buttons, never below the minimum
+    for (let n = wanted; n >= min; n--) {
+        for (let attempt = 0; attempt < 11; attempt++) {
+            let p = tryCoverLayout(buttonTiles, n, golden ? n - 1 : n, golden);
+            if (p) return p;
+        }
     }
     return null;
+}
+function tryCoverLayout(buttonTiles, buttonCount, crateCount, golden) {
+    let used = new Set(), bts = [], cts = [], spots = [];
+    let free = t => isOpenLand(t) && !used.has(t);
+    let pick = a => a[Math.floor(Math.random() * a.length)];
+    for (let i = 0; i < buttonCount; i++) {
+        let options = buttonTiles.filter(t => free(t) && tileNeighbors(t).some(free) &&
+            (!i || (bts.every(b => hexDist(t, b) >= 2) && hexDist(t, bts[0]) <= 6 && sameLandPatch(t, bts[0]))));
+        if (!options.length) return null;
+        let t = pick(options); used.add(t); bts.push(t);
+        let spot = tileNeighbors(t).find(free);
+        if (!spot) return null;
+        used.add(spot); spots.push(spot);
+    }
+    for (let i = 0; i < crateCount; i++) {
+        let bt = bts[i];
+        let options = landHexList.filter(t => free(t) && puzzleTileOk(t) && hexDist(t, bt) <= 4 && tileNeighbors(t).some(free) && sameLandPatch(t, bt));
+        if (!options.length) return null;
+        let t = pick(options); used.add(t); cts.push(t);
+        let room = tileNeighbors(t).find(free);
+        if (room) used.add(room);
+    }
+    used.forEach(reserveTile);
+    return {
+        kind: 'cover', golden, solved: false,
+        buttons: bts.map(t => ({ x: t.x, y: t.y, r: 26, pressed: false })),
+        crates: cts.map(t => ({ x: t.x, y: t.y, homeX: t.x, homeY: t.y, r: 22, vx: 0, vy: 0, hazardT: 0, sink: 0, respawn: 0, pop: 0 })),
+        chestSpot: spots[0]
+    };
 }
 // Memory: four stone buttons in a U around a fifth (the carved note). Every tile touching a button must be open land.
 function placeMemoryPuzzle(golden) {
@@ -3114,7 +3130,7 @@ function placeMemoryPuzzle(golden) {
         return {
             kind: 'memory', golden, solved: false,
             center: { x: c.x, y: c.y, r: 28, down: false, glow: 0 },
-            pads: pads.map((t, i) => ({ x: t.x, y: t.y, r: 26, note: i, lit: 0, red: 0, down: false })),
+            pads: pads.map((t, i) => ({ x: t.x, y: t.y, r: 26, note: i, on: false, lit: 0, red: 0, down: false })),
             state: 'idle', seq: null, t: 0, lastIdx: -1, inputPos: 0,
             chestSpot: tops[0] || null
         };
@@ -3199,7 +3215,7 @@ function objectiveLocksGoal() {
 }
 function puzzleSolved() {
     if (!puzzle) return true;
-    if (puzzle.kind === 'cover') return puzzle.button.pressed;
+    if (puzzle.kind === 'cover') return puzzle.buttons.every(b => b.pressed);
     return puzzle.solved;
 }
 // Tagline text for the intro banner
@@ -3215,6 +3231,7 @@ function objectiveStatus() {
     let cur, max, frac;
     if (objective.type === 'boss') { max = 1; cur = enemies.some(e => e.isBoss) ? 0 : 1; frac = cur; }
     else if (objective.type === 'kill') { max = objective.need; cur = Math.min(levelEnemiesKilled, max); frac = cur / max; }
+    else if (objective.kind === 'cover') { max = puzzle.buttons.length; cur = puzzle.buttons.filter(b => b.pressed).length; frac = cur / max; }
     else { max = 1; cur = puzzleSolved() ? 1 : 0; frac = objective.kind === 'defrost' && !cur ? puzzle.melt / GLACIER_MELT_TIME : cur; }
     return { text: `${objectiveTagline()} ${cur}/${max}`, frac, done: cur >= max };
 }
@@ -3297,7 +3314,29 @@ function updatePuzzles() {
     }
 }
 function updateCover(p) {
-    let c = p.crate, b = p.button;
+    for (let c of p.crates) updateCrate(c);
+    // Crates are solid to each other, so two can't stack on one button
+    for (let i = 0; i < p.crates.length; i++) for (let j = i + 1; j < p.crates.length; j++) {
+        let a = p.crates[i], b = p.crates[j];
+        if (a.respawn > 0 || b.respawn > 0) continue;
+        let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = a.r + b.r;
+        if (d >= min) continue;
+        let nx = d > 0.001 ? dx / d : 1, ny = d > 0.001 ? dy / d : 0, o = (min - d) / 2;
+        a.x -= nx * o; a.y -= ny * o; b.x += nx * o; b.y += ny * o;
+        let v = ((a.vx - b.vx) * nx + (a.vy - b.vy) * ny) / 2;
+        if (v > 0) { a.vx -= v * nx; a.vy -= v * ny; b.vx += v * nx; b.vy += v * ny; }
+    }
+    // Anything heavy enough presses a button: the player, a crate, an enemy or a treasure chest
+    for (let b of p.buttons) {
+        let pressed = dist(player.worldX, player.worldY, b.x, b.y) < b.r - 2
+            || p.crates.some(c => c.respawn <= 0 && dist(c.x, c.y, b.x, b.y) < b.r)
+            || enemies.some(e => dist(e.x, e.y, b.x, b.y) < b.r)
+            || [chest, ...skeletonChests, ...surviveChests, ...goldChests].some(ch => ch && !ch.collected && !ch.locked && dist(ch.x, ch.y, b.x, b.y) < b.r);
+        if (pressed !== b.pressed) { b.pressed = pressed; playTone(pressed ? 180 : 140, 0.12, 'square', 0.35); }
+    }
+    if (p.golden && !p.solved && p.buttons.every(b => b.pressed)) { p.solved = true; revealGoldChest(p.chestSpot, p.buttons[0].x, p.buttons[0].y + 60); }
+}
+function updateCrate(c) {
     if (c.respawn > 0) {
         c.respawn -= 1 / 60;
         if (c.respawn <= 0) { c.x = c.homeX; c.y = c.homeY; c.vx = c.vy = 0; c.pop = 1; }
@@ -3334,13 +3373,6 @@ function updateCover(p) {
         } else { c.hazardT = 0; c.sink = 0; }
         if (c.pop > 0) c.pop = Math.max(0, c.pop - 1 / 30);
     }
-    // Anything heavy enough presses the button: the player, the crate, an enemy or a treasure chest
-    let pressed = dist(player.worldX, player.worldY, b.x, b.y) < b.r - 2
-        || (c.respawn <= 0 && dist(c.x, c.y, b.x, b.y) < b.r)
-        || enemies.some(e => dist(e.x, e.y, b.x, b.y) < b.r)
-        || [chest, ...skeletonChests, ...surviveChests, ...goldChests].some(ch => ch && !ch.collected && !ch.locked && dist(ch.x, ch.y, b.x, b.y) < b.r);
-    if (pressed !== b.pressed) { b.pressed = pressed; playTone(pressed ? 180 : 140, 0.12, 'square', 0.35); }
-    if (pressed && p.golden && !p.solved) { p.solved = true; revealGoldChest(p.chestSpot, b.x, b.y + 60); }
 }
 function updateMemory(p) {
     let dt = 1 / 60;
@@ -3359,9 +3391,25 @@ function updateMemory(p) {
             }
         }
     }
+    // Victory: left to right one at a time, then all four quickly, staying lit
+    if (p.state === 'win') {
+        p.t += dt;
+        const times = [0.5, 0.95, 1.4, 1.85, 2.5, 2.62, 2.74, 2.86];
+        if (p.winStep < times.length && p.t >= times[p.winStep]) {
+            let pd = p.pads[p.winStep % 4];
+            if (p.winStep < 4) pd.lit = 0.35; else pd.on = true;
+            playTone(MEMORY_NOTES[pd.note], 0.4);
+            p.winStep++;
+            if (p.winStep === times.length) {
+                p.solved = true; p.state = 'solved';
+                screenShake = Math.max(screenShake, 8);
+                if (p.golden) revealGoldChest(p.chestSpot, p.center.x, p.center.y - 60);
+            }
+        }
+    }
     let wasDown = p.center.down;
     p.center.down = dist(player.worldX, player.worldY, p.center.x, p.center.y) < p.center.r - 2;
-    if (p.center.down && !wasDown && !p.solved && p.state !== 'play') {
+    if (p.center.down && !wasDown && !p.solved && p.state !== 'play' && p.state !== 'win') {
         if (!p.seq) p.seq = Array.from({ length: 5 }, () => Math.floor(Math.random() * 4));
         p.state = 'play'; p.t = 0; p.lastIdx = -1; p.inputPos = 0;
         playTone(220, 0.15, 'square', 0.3);
@@ -3369,21 +3417,19 @@ function updateMemory(p) {
     for (let pd of p.pads) {
         let was = pd.down;
         pd.down = dist(player.worldX, player.worldY, pd.x, pd.y) < pd.r - 2;
-        if (!pd.down || was || p.solved || p.state === 'play') continue;
+        if (!pd.down || was || p.solved || p.state === 'play' || p.state === 'win') continue;
         pd.lit = 0.35; playTone(MEMORY_NOTES[pd.note], 0.35);
         if (p.state !== 'input') continue;
         if (p.seq[p.inputPos] === pd.note) {
             p.inputPos++;
             if (p.inputPos >= 5) {
-                p.solved = true; p.state = 'solved';
-                [0, 2, 3].forEach((n, i) => setTimeout(() => playTone(MEMORY_NOTES[n] * 2, 0.4), 150 + i * 140));
-                screenShake = Math.max(screenShake, 8);
-                if (p.golden) revealGoldChest(p.chestSpot, p.center.x, p.center.y - 60);
+                p.state = 'win'; p.t = 0; p.winStep = 0;
+                p.pads.forEach(x => x.red = 0);
             }
         } else {
-            // Wrong pad: buzz, and the melody has to be asked for again
+            // Wrong pad: buzz and start the sequence over, no need to replay the note stone
             pd.red = 0.6; playTone(110, 0.3, 'sawtooth', 0.35);
-            p.state = 'idle'; p.inputPos = 0;
+            p.inputPos = 0;
         }
     }
 }
@@ -3399,7 +3445,6 @@ function updateDefrost(p) {
         if (d < pu.radius + p.radius * s && Math.abs(normalizeAngle(Math.atan2(p.y - player.worldY, p.x - player.worldX) - facing)) <= Math.PI / 2.1) hit = true;
     }
     if (hit) { p.melt = Math.min(GLACIER_MELT_TIME, p.melt + 1 / 60); p.hit = 1; if (Math.random() < 0.08) playSFX('splash'); }
-    else if (p.melt > 0) p.melt = Math.max(0, p.melt - GLACIER_REFREEZE / 60);
     if (p.melt >= GLACIER_MELT_TIME) {
         p.solved = true; screenShake = Math.max(screenShake, 10); playSFX('splash'); playSFX('powerup_pickup');
         if (p.chest) p.chest.locked = false;
@@ -3531,12 +3576,9 @@ const GLACIER_SPIRES = [
     { x: -0.70, w: 0.26, h: 0.72, row: 0, sh: 0.0 }, { x: -0.18, w: 0.34, h: 1.28, row: 0, sh: 0.1 }, { x: 0.40, w: 0.30, h: 1.0, row: 0, sh: 0.05 }, { x: 0.78, w: 0.22, h: 0.62, row: 0, sh: 0.0 },
     { x: -0.52, w: 0.30, h: 0.95, row: 1, sh: 0.15 }, { x: 0.02, w: 0.36, h: 1.12, row: 1, sh: 0.25 }, { x: 0.55, w: 0.28, h: 0.78, row: 1, sh: 0.2 }, { x: -0.88, w: 0.18, h: 0.45, row: 1, sh: 0.1 }, { x: 0.92, w: 0.17, h: 0.42, row: 1, sh: 0.1 }
 ];
-function drawGlacier(ctx, p, now) {
-    let k = p.melt / GLACIER_MELT_TIME;
-    let s = 1 - 0.8 * k;
-    let R = p.radius, wet = k;
+function drawGlacierGround(ctx, p, now) {
+    let wet = p.melt / GLACIER_MELT_TIME, s = 1 - 0.8 * wet, R = p.radius, gy = R * 0.42;
     ctx.save(); ctx.translate(p.x, p.y);
-    let gy = R * 0.42;   // ground line
     // Meltwater puddle grows as the ice shrinks
     if (wet > 0 || p.solved) {
         let pr = R * (0.7 + 0.55 * Math.max(wet, p.solved ? 1 : 0));
@@ -3544,6 +3586,14 @@ function drawGlacier(ctx, p, now) {
         ctx.strokeStyle = 'rgba(220,245,255,0.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, gy, pr * (0.7 + 0.08 * Math.sin(now / 300)), pr * 0.25, 0, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(0, gy, R * 0.95 * s, R * 0.34 * s, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+}
+function drawGlacier(ctx, p, now) {
+    let k = p.melt / GLACIER_MELT_TIME;
+    let s = 1 - 0.8 * k;
+    let R = p.radius;
+    ctx.save(); ctx.translate(p.x, p.y);
+    let gy = R * 0.42;   // ground line
     ctx.translate(0, gy); ctx.scale(s, s);
     // The thing frozen inside (a gold chest is drawn by the chest code; this is the cold glow behind it)
     let glow = ctx.createRadialGradient(0, -R * 0.45, 4, 0, -R * 0.45, R * 0.95);
@@ -3555,12 +3605,12 @@ function drawGlacier(ctx, p, now) {
     ctx.fillStyle = shelf; ctx.strokeStyle = '#2f7aa3'; ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(-R * 1.0, 0); ctx.lineTo(-R * 0.88, -R * 0.3); ctx.lineTo(-R * 0.4, -R * 0.42); ctx.lineTo(R * 0.4, -R * 0.42); ctx.lineTo(R * 0.88, -R * 0.3); ctx.lineTo(R * 1.0, 0);
-    ctx.lineTo(R * 0.6, R * 0.12); ctx.lineTo(-R * 0.6, R * 0.12); ctx.closePath(); ctx.globalAlpha = 0.9; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+    ctx.lineTo(R * 0.6, R * 0.12); ctx.lineTo(-R * 0.6, R * 0.12); ctx.closePath(); ctx.globalAlpha = 0.72; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
     // Crystal spires: left face light, right face deep blue; back row is paler and more see-through
     for (let sp of GLACIER_SPIRES) {
         let bx = sp.x * R, hw = sp.w * R, top = -sp.h * R, back = sp.row === 0;
         let lean = sp.x * R * 0.06;
-        let a = back ? 0.72 : 0.84;
+        let a = back ? 0.56 : 0.68;
         let lf = ctx.createLinearGradient(bx - hw, top, bx, 0);
         lf.addColorStop(0, back ? '#f4fdff' : '#ffffff'); lf.addColorStop(1, back ? '#9fd8ee' : '#7cc6e6');
         let rf = ctx.createLinearGradient(bx, top, bx + hw, 0);
@@ -3783,7 +3833,7 @@ function generateLevel() {
         }
     }
     buildTreeGrid();
-    let baseSpeed = 1.5 + (scaledLevel * 0.1);
+    let baseSpeed = 1.6;
     let shooterCount = 0; let mimicSpawned = false;
     for(let i=0; i < totalEnemies; i++) {
         let spawnBossThisSlot = stageBossChance > 0 && (forceAllSlotsBoss || i === bossSlot);
@@ -3950,9 +4000,9 @@ function spawnSurvivalTelegraph() {
     }
     enemyTelegraphs.push({ x: pos.x, y: pos.y, radius: 34, timer: 1.3, duration: 1.3, enemyType: eType, homeX, homeY });
 }
-// Spawns one survival enemy with speed scaling by wave number
+// Spawns one survival enemy (same speed on every wave)
 function spawnSurvivalEnemy(x, y, eType, homeX, homeY) {
-    let baseSpeed = 1.6 + Math.min(2.2, survivalWaveNum * 0.12);
+    let baseSpeed = 1.6;
     let e = { x, y, radius: 18, speed: baseSpeed + Math.random() * 0.5, type: eType, angle: Math.random() * Math.PI * 2, stateTimer: 0, state: 'idle', blinkSeed: Math.random() * 1000 };
     if (eType === 'dasher') e.radius = 24;
     if (eType === 'chaser') { e.radius = 10; e.homeX = homeX; e.homeY = homeY; }
@@ -5770,7 +5820,10 @@ function update() {
                 player.vx = 0; player.vy = 0;
                 // Ease the rendered telegraph angle toward the raw swipe target every frame
                 let lionAngDiff = Math.atan2(Math.sin(player.lionAimTargetAngle - player.lionAimAngle), Math.cos(player.lionAimTargetAngle - player.lionAimAngle));
-                player.lionAimAngle += lionAngDiff * 0.35;
+                // Turn limit per tick (degrees): 30 at the start, falling to 1 with 0.25s left, then 1 down to 0.2
+                let lionLeft = player.lionAimTimer;
+                let lionMaxTurn = (lionLeft >= 15 ? 1 + 29 * Math.pow((lionLeft - 15) / 29, 2) : 0.2 + 0.8 * lionLeft / 15) * Math.PI / 180;
+                player.lionAimAngle += Math.max(-lionMaxTurn, Math.min(lionMaxTurn, lionAngDiff * 0.35));
                 let nowHalf = (1 - player.lionAimTimer / (player.lionAimMax || 1)) >= 0.5;
                 // First time ever the aim window reaches its halfway point
                 if (!wasHalf && nowHalf && !lionTutorialPause && storage.get('lionAimTutorialSeen') !== 'true') {
@@ -5782,7 +5835,7 @@ function update() {
                     player.lionDashAngle = player.lionAimAngle;
                     player.lionDashTimer = LION_DASH_FRAMES;
                     player.lionRingCharge = 0;
-                    player.invulnerableTimer = Math.max(player.invulnerableTimer || 0, (LION_DASH_FRAMES / 60) + 0.15);
+                    player.invulnerableTimer = Math.max(player.invulnerableTimer || 0, (LION_DASH_FRAMES / 60) + 1);  // 1s of safety after the dash ends
                     screenShake = Math.max(screenShake, 8);
                     playSFX('bull_charge');
                 }
@@ -6004,7 +6057,7 @@ function update() {
             for (let i = enemies.length - 1; i >= 0; i--) {
                 let e = enemies[i];
                 if (!isNearScreen(e.x, e.y, e.radius)) continue;
-                let speedMod = 1 + (Math.min(20, level) * 0.05);
+                let speedMod = 1.05;
                 let dToPlayer = dist(player.worldX, player.worldY, e.x, e.y);
                 // Heart of Ice: while chilled, this enemy's own e.speed is already scaled down (set when the pulse first caught it)
                 if (e.chilled) { e.chillTimer--; if (e.chillTimer <= 0) { e.speed = e._preChillSpeed; e.chilled = false; } }
@@ -6053,7 +6106,7 @@ function update() {
                     else { let targetAngle = Math.atan2(player.worldY - e.y, player.worldX - e.x); e.x += Math.cos(targetAngle)*(e.speed*speedMod); e.y += Math.sin(targetAngle)*(e.speed*speedMod); }
                 } else if (e.type === 'wanderer') {
                     e.x += Math.cos(e.angle)*e.speed; e.y += Math.sin(e.angle)*e.speed;
-                    if (Math.random() < 0.03 + (Math.min(20,level)*0.005)) e.angle += (Math.random() - 0.5);
+                    if (Math.random() < 0.035) e.angle += (Math.random() - 0.5);
                     if (!isSafe(e.x + Math.cos(e.angle)*20, e.y + Math.sin(e.angle)*20)) e.angle += Math.PI;
                     if (!e.heldCoin) {
                         for(let c of items) { if (!c.collected && !c.beingEaten && dist(e.x, e.y, c.x, c.y) < e.radius + c.radius) { c.beingEaten = true; e.heldCoin = c.type; c.collected = true; break; } }
@@ -6118,7 +6171,7 @@ function update() {
                     }
                 } else {
                     e.x += Math.cos(e.angle)*e.speed; e.y += Math.sin(e.angle)*e.speed;
-                    if (Math.random() < 0.03 + (Math.min(20,level)*0.005)) e.angle += (Math.random() - 0.5);
+                    if (Math.random() < 0.035) e.angle += (Math.random() - 0.5);
                     if (!isSafe(e.x + Math.cos(e.angle)*20, e.y + Math.sin(e.angle)*20)) e.angle += Math.PI;
                 }
                 if (e.type !== 'hopper' || e.state === 'idle') {
@@ -7627,15 +7680,14 @@ function draw() {
     for (let i = 0; i < goldChests.length; i++) { let gc = goldChests[i]; if (isOnScreen(gc.x + tiltX, gc.y + tiltY, cullBuffer)) pushRQ('goldchest', gc, gc.y + gc.radius); }
     if (puzzle) {
         if (puzzle.kind === 'cover') {
-            let b = puzzle.button, c = puzzle.crate;
-            if (isOnScreen(b.x + tiltX, b.y + tiltY, cullBuffer)) pushRQ('pzbutton', b, b.y - 40);
-            if (isOnScreen(c.x + tiltX, c.y + tiltY, cullBuffer)) pushRQ('pzcrate', c, c.y + c.r);
+            for (let b of puzzle.buttons) if (isOnScreen(b.x + tiltX, b.y + tiltY, cullBuffer)) pushRQ('pzbutton', b, b.y - 40);
+            for (let c of puzzle.crates) if (isOnScreen(c.x + tiltX, c.y + tiltY, cullBuffer)) pushRQ('pzcrate', c, c.y + c.r);
         } else if (puzzle.kind === 'memory') {
             if (isOnScreen(puzzle.center.x + tiltX, puzzle.center.y + tiltY, cullBuffer)) {
                 pushRQ('pznote', puzzle, puzzle.center.y - 40);
                 for (let pd of puzzle.pads) pushRQ('pzpad', pd, pd.y - 40);
             }
-        } else if (!puzzle.solved && isOnScreen(puzzle.x + tiltX, puzzle.y + tiltY, cullBuffer + puzzle.radius)) pushRQ('pzglacier', puzzle, puzzle.y + puzzle.radius * 0.6);
+        } else if (!puzzle.solved && isOnScreen(puzzle.x + tiltX, puzzle.y + tiltY, cullBuffer + puzzle.radius)) { pushRQ('pzpuddle', puzzle, -1e9); pushRQ('pzglacier', puzzle, puzzle.y + puzzle.radius * 0.6); }
     }
     if (fishingScene && isOnScreen(fishingScene.x + tiltX, fishingScene.y + tiltY, cullBuffer)) pushRQ('fishingScene', fishingScene, fishingScene.y + 20);
     for (let i = 0; i < docks.length; i++) { let dk = docks[i]; if (isOnScreen(dk.x + tiltX, dk.y + tiltY, cullBuffer)) pushRQ('dock', dk, dk.y - 5); }
@@ -7980,7 +8032,8 @@ function draw() {
         else if (item.type === 'pzbutton') { let b = item.obj; drawStoneButton(ctx, b.x, b.y, b.r, b.pressed, b.pressed ? 1 : 0, puzzle && puzzle.golden, 0); }
         else if (item.type === 'pzcrate') { drawCrate(ctx, item.obj); }
         else if (item.type === 'pznote') { drawNoteStone(ctx, item.obj, Date.now()); }
-        else if (item.type === 'pzpad') { let pd = item.obj; drawStoneButton(ctx, pd.x, pd.y, pd.r, pd.down, pd.red > 0 ? 0.6 : Math.min(1, pd.lit * 3), puzzle && puzzle.golden, pd.red); }
+        else if (item.type === 'pzpad') { let pd = item.obj; drawStoneButton(ctx, pd.x, pd.y, pd.r, pd.down, pd.red > 0 ? 0.6 : (pd.on ? 1 : Math.min(1, pd.lit * 3)), puzzle && puzzle.golden, pd.red); }
+        else if (item.type === 'pzpuddle') { drawGlacierGround(ctx, item.obj, Date.now()); }
         else if (item.type === 'pzglacier') { drawGlacier(ctx, item.obj, Date.now()); }
         else if (item.type === 'fishingScene') {
             let fs = item.obj;
@@ -8313,6 +8366,15 @@ function draw() {
             ctx.restore();
         }
     }
+    // Objective puzzle pointer (same arrow as bosses); for buttons it tracks the nearest one
+    if (gameState === 'playing' && objective && objective.type === 'puzzle' && puzzle && !puzzleSolved()) {
+        let t = puzzle.kind === 'memory' ? puzzle.center : puzzle;
+        if (puzzle.kind === 'cover') {
+            let d = b => dist(player.worldX, player.worldY, b.x, b.y);
+            t = puzzle.buttons.reduce((a, b) => d(b) < d(a) ? b : a);
+        }
+        if (t.x < camera.x - 50 || t.x > camera.x + canvas.width + 50 || t.y < camera.y - 50 || t.y > camera.y + canvas.height + 50) drawRedPointer(ctx, t.x, t.y);
+    }
     // Boss off-screen pointers: a smaller red arrow per living boss currently off camera
     if (gameState === 'playing') {
         const screenBuffer = 50;
@@ -8320,14 +8382,7 @@ function draw() {
             let be = enemies[bi];
             if (!be.isBoss) continue;
             if (be.x >= camera.x - screenBuffer && be.x <= camera.x + canvas.width + screenBuffer && be.y >= camera.y - screenBuffer && be.y <= camera.y + canvas.height + screenBuffer) continue;
-            let angle = Math.atan2(be.y - player.worldY, be.x - player.worldX);
-            let radius = Math.min(canvas.width / 2, canvas.height / 2) - 40;
-            ctx.save();
-            ctx.translate(canvas.width / 2 + Math.cos(angle) * radius, canvas.height / 2 + Math.sin(angle) * radius); ctx.rotate(angle);
-            ctx.fillStyle = '#ff1e3c'; ctx.strokeStyle = '#7a0010';
-            ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-10, 10); ctx.lineTo(-3, 0); ctx.lineTo(-10, -10); ctx.closePath(); ctx.fill(); ctx.stroke();
-            ctx.restore();
+            drawRedPointer(ctx, be.x, be.y);
         }
     }
             if (gameState === 'playing' && player.activePowerup === 'lightning') {
@@ -8345,6 +8400,16 @@ function draw() {
             }
         // requestAnimationFrame(draw) removed!
         }
+function drawRedPointer(ctx, x, y) {
+    let angle = Math.atan2(y - player.worldY, x - player.worldX);
+    let radius = Math.min(canvas.width / 2, canvas.height / 2) - 40;
+    ctx.save();
+    ctx.translate(canvas.width / 2 + Math.cos(angle) * radius, canvas.height / 2 + Math.sin(angle) * radius); ctx.rotate(angle);
+    ctx.fillStyle = '#ff1e3c'; ctx.strokeStyle = '#7a0010';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-10, 10); ctx.lineTo(-3, 0); ctx.lineTo(-10, -10); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+}
 // ---- SECTION 9 - INITIALIZATION & MAIN LOOP Setup triggers, game resets, and start interval ----
 function startGame() {
     byId('ui-layer').style.display = 'block';
