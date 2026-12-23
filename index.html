@@ -1198,7 +1198,7 @@ let levelItemsWon = [];  // roguelike item ids granted this level, shown on the 
 const SURVIVAL_LEVEL_CHANCE = 0.12;  // rolled once per level-up, skipped on level 1
 const SURVIVAL_DURATION = 30;
 let isSurvivalLevel = false;
-// Level 50+ ("every enemy slot is a boss" - see bossChanceForLevel/forceAllSlotsBoss)
+// Level 50+ boss gauntlet (see bossChanceForLevel: every possible boss spawns)
 let isBossGauntletLevel = false;
 // True once every boss on a boss-gauntlet stage has been cleared
 let bossGauntletUnlocked = false;
@@ -1576,8 +1576,8 @@ const BOSS_IFRAME_FRAMES = 95;  // ~1.6s @60fps - "long Iframes between each hit
 // Rare-replace chance for a regular enemy spawn slot to become this level's boss instead: zero on stages 1-6
 function bossChanceForLevel(lvl) {
     if (lvl < 7) return 0;
-    if (lvl >= 50) return 1;
-    return 0.15 + (lvl - 7) * (0.85 / 43);
+    if (lvl === 7 || lvl >= 50) return 1;  // stage 7 always has a boss
+    return 0.20 + (lvl - 8) * (0.80 / 42);  // 20% at stage 8, up to 100% at 50
 }
 // Yeti's Avalanche Charge trail hazard (iceBlocks): besides bursting when the player walks into one directly
 function explodeIceBlockIndex(i) {
@@ -3175,7 +3175,7 @@ function killsNeededForLevel(lv) { return lv <= 3 ? 2 : lv <= 5 ? 3 : lv <= 7 ? 
 // Chooses this level's objective and any golden puzzle. Called once the land is built, before trees/coins are scattered.
 function setupObjectives(hasBoss, isSurvive, enemyCount) {
     objective = null; puzzle = null; goldChests = []; objectiveHudKey = '';
-    if (hasBoss) objective = { type: 'boss' };
+    if (hasBoss) objective = { type: 'boss', need: hasBoss };  // hasBoss = number of bosses
     else if (!isSurvive && level >= 2 && Math.random() < OBJECTIVE_CHANCE) {
         for (let kind of shuffled(['kill', 'cover', 'memory', 'defrost'])) {
             if (kind === 'kill') { objective = { type: 'kill', need: Math.max(1, Math.min(killsNeededForLevel(level), enemyCount)) }; break; }
@@ -3221,7 +3221,7 @@ function puzzleSolved() {
 // Tagline text for the intro banner
 function objectiveTagline() {
     if (!objective) return '';
-    if (objective.type === 'boss') return 'Defeat the Boss to Unlock the Goal!';
+    if (objective.type === 'boss') return objective.need > 1 ? 'Defeat the Bosses to Unlock the Goal!' : 'Defeat the Boss to Unlock the Goal!';
     if (objective.type === 'kill') return `Defeat ${objective.need} Enemies to Unlock the Goal!`;
     return 'Solve the Puzzle to Unlock the Goal!';
 }
@@ -3229,7 +3229,7 @@ function objectiveTagline() {
 function objectiveStatus() {
     if (!objective) return null;
     let cur, max, frac;
-    if (objective.type === 'boss') { max = 1; cur = enemies.some(e => e.isBoss) ? 0 : 1; frac = cur; }
+    if (objective.type === 'boss') { max = objective.need; cur = max - enemies.filter(e => e.isBoss).length; frac = cur / max; }
     else if (objective.type === 'kill') { max = objective.need; cur = Math.min(levelEnemiesKilled, max); frac = cur / max; }
     else if (objective.kind === 'cover') { max = puzzle.buttons.length; cur = puzzle.buttons.filter(b => b.pressed).length; frac = cur / max; }
     else { max = 1; cur = puzzleSolved() ? 1 : 0; frac = objective.kind === 'defrost' && !cur ? puzzle.melt / GLACIER_MELT_TIME : cur; }
@@ -3699,7 +3699,7 @@ function generateLevel() {
     // Rare Survival level type: rolled fresh each level-up (never on level 1, and never twice in a row)
     enemyTelegraphs = []; bossTelegraphs = [];
     // Endless Waves: every level (including level 1) is a Survival arena, no rolling
-    isSurvivalLevel = (gameMode === 'endless') || (level > 1 && !lastLevelWasSurvival && Math.random() < SURVIVAL_LEVEL_CHANCE);
+    isSurvivalLevel = (gameMode === 'endless') || (level > 1 && level !== 7 && !lastLevelWasSurvival && Math.random() < SURVIVAL_LEVEL_CHANCE);
     isBossGauntletLevel = !isSurvivalLevel && level >= 50;
     bossGauntletUnlocked = false;
     if (isSurvivalLevel) { generateSurvivalLevel(); return; }
@@ -3805,14 +3805,12 @@ function generateLevel() {
     let totalEnemies = Math.floor(scaledLevel * 1.5) + 2;
     let stageBossId = bossIdByThemeIndex[themes.indexOf(currentTheme)];
     let stageBossChance = stageBossId ? bossChanceForLevel(level) : 0;
-    let forceAllSlotsBoss = level >= 50;
-    let bossSlot = -1;
-    if (stageBossChance > 0 && !forceAllSlotsBoss) {
-        for (let i = 0; i < totalEnemies; i++) { if (Math.random() < stageBossChance) { bossSlot = i; break; } }
-    }
-    let levelHasBoss = stageBossChance > 0 && (forceAllSlotsBoss || bossSlot >= 0);
+    // Up to 1 boss, +1 for every 10 levels; each possible boss rolls the stage's odds separately
+    let bossMax = stageBossId ? Math.min(totalEnemies, 1 + Math.floor(level / 10)) : 0;
+    let bossCount = 0;
+    for (let i = 0; i < bossMax; i++) if (Math.random() < stageBossChance) bossCount++;
     // Objective (boss / kill / puzzle) and golden puzzle placement; must happen before trees and coins fill the land
-    setupObjectives(levelHasBoss, false, totalEnemies);
+    setupObjectives(bossCount, false, totalEnemies);
     // ---- Single-element scatter: every remaining empty land hex rolls independently for a tree/rock or a coin ----
     let openTiles = landHexList.filter(t => !t.element && dist(t.x, t.y, 0, 0) >= 200 &&
         dist(t.x, t.y, goal.x, goal.y) >= goal.radius + 50 &&
@@ -3836,7 +3834,7 @@ function generateLevel() {
     let baseSpeed = 1.6;
     let shooterCount = 0; let mimicSpawned = false;
     for(let i=0; i < totalEnemies; i++) {
-        let spawnBossThisSlot = stageBossChance > 0 && (forceAllSlotsBoss || i === bossSlot);
+        let spawnBossThisSlot = i < bossCount;
         if (spawnBossThisSlot) {
             let bDef = bossDB[stageBossId];
             let bPos = getValidSpawn(350, bDef.radius);
