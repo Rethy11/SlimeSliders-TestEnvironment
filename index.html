@@ -182,7 +182,7 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 #objective-announcement { color: #bfe9ff; border-color: #3aa0ff; font-size: 1.35rem; width: max-content; max-width: 90%; transition: opacity 0.4s ease, transform 0.55s ease, top 0.55s ease; }
 #objective-announcement.dock { top: calc(100% - 85px); transform: translate(-50%, -50%) scale(0.45); opacity: 0; }
 #obj-fill { background: #3aa0ff; }
-#obj-icon { font-size: 1.1rem; flex-shrink: 0; }
+#obj-desc { flex: 1; text-align: center; line-height: 1.15; font-size: 15px; }
 /* Sandstorm Horns (Minotaur mythic item) one-time dash tutorial popups */
 #lion-tutorial-popup { position: absolute; top: 38%; left: 50%; transform: translate(-50%, -50%) scale(0.6); display: none; opacity: 0; background: rgba(0,0,0,0.82); color: #ff3b52; padding: 18px 32px; border-radius: 16px; border: 3px solid #ff3b52; font-size: 1.3rem; font-weight: bold; text-shadow: 0 0 8px #000; z-index: 60; pointer-events: none; text-align: center; transition: opacity 0.3s ease, transform 0.3s ease; }
 #lion-tutorial-popup.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
@@ -601,7 +601,7 @@ h2 { margin-bottom: 20px; }
         <div id="objective-announcement"></div>
         <div id="time-countdown"></div>
         <div id="powerup-indicator"><div id="pu-fill"></div><div id="pu-content"><img class="pu-icon icon-img" id="pu-icon" style="width:1.3rem;height:1.3rem;" alt=""><span id="pu-desc"></span></div></div>
-        <div id="objective-indicator"><div id="obj-fill"></div><div id="obj-content"><span id="obj-icon">🔒</span><span id="obj-desc"></span></div></div>
+        <div id="objective-indicator"><div id="obj-fill"></div><div id="obj-content"><span id="obj-desc"></span></div></div>
         <div class="hud-top">
             <div><div class="hud-panel">Level: <span id="level-display">1</span></div><div id="items-hud" class="items-hud"></div></div>
             <div><div class="hud-panel" style="color: #ffd700;"><img class="icon-img" id="hud-coin-icon" alt=""> <span id="coin-display">0</span></div></div>
@@ -3206,23 +3206,17 @@ function puzzleSolved() {
 function objectiveTagline() {
     if (!objective) return '';
     if (objective.type === 'boss') return 'Defeat the Boss to Unlock the Goal!';
-    if (objective.type === 'kill') return `Kill ${objective.need} Enemies to Unlock the Goal!`;
+    if (objective.type === 'kill') return `Defeat ${objective.need} Enemies to Unlock the Goal!`;
     return 'Solve the Puzzle to Unlock the Goal!';
 }
-// Current HUD box contents: { text, frac, done }. The text is always the level's tagline; the bar and lock icon show progress
+// Current HUD box contents: { text, frac, done }. The text is the level's tagline plus a progress counter (e.g. 0/1, 3/5)
 function objectiveStatus() {
     if (!objective) return null;
-    let text = objectiveTagline();
-    if (objective.type === 'boss') {
-        let n = enemies.reduce((c, e) => c + (e.isBoss ? 1 : 0), 0);
-        return { text, frac: n ? 0 : 1, done: !n };
-    }
-    if (objective.type === 'kill') {
-        let k = Math.min(levelEnemiesKilled, objective.need);
-        return { text, frac: k / objective.need, done: k >= objective.need };
-    }
-    if (puzzleSolved()) return { text, frac: 1, done: true };
-    return { text, frac: objective.kind === 'defrost' ? puzzle.melt / GLACIER_MELT_TIME : 0, done: false };
+    let cur, max, frac;
+    if (objective.type === 'boss') { max = 1; cur = enemies.some(e => e.isBoss) ? 0 : 1; frac = cur; }
+    else if (objective.type === 'kill') { max = objective.need; cur = Math.min(levelEnemiesKilled, max); frac = cur / max; }
+    else { max = 1; cur = puzzleSolved() ? 1 : 0; frac = objective.kind === 'defrost' && !cur ? puzzle.melt / GLACIER_MELT_TIME : cur; }
+    return { text: `${objectiveTagline()} ${cur}/${max}`, frac, done: cur >= max };
 }
 // Short label drawn on the locked goal
 function objectiveGoalLabel() {
@@ -3240,8 +3234,10 @@ function updateObjectiveHUD(force) {
     objectiveHudKey = key;
     if (!showBox) { box.style.display = 'none'; return; }
     box.style.display = 'flex';
-    byId('obj-icon').textContent = st.done ? '\u{1F513}' : '\u{1F512}';
-    byId('obj-desc').textContent = st.text;
+    let d = byId('obj-desc'); d.textContent = st.text;
+    // Shrink the text until it fits on two lines
+    let sz = 15; d.style.fontSize = sz + 'px';
+    while (sz > 7 && d.getBoundingClientRect().height > sz * 1.15 * 2 + 1) { sz -= 0.5; d.style.fontSize = sz + 'px'; }
     domRefs.objFill.style.width = (st.frac * 100) + '%';
     domRefs.objFill.style.background = st.done ? '#2ecc71' : '#3aa0ff';
 }
