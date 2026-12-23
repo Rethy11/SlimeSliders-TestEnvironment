@@ -5479,7 +5479,7 @@ document.querySelectorAll('.close-modal-btn').forEach(btn => {
     });
 });
 byId('go-play-again').addEventListener('click', () => { byId('game-over-screen').style.display = 'none'; resetGame(); startGame(); });
-byId('go-main-menu').addEventListener('click', () => { byId('game-over-screen').style.display = 'none'; updateCornerRightIconForTitle(true); resetGame(); gameState = 'title'; updateGameModeButton(); enterTown(false, lastRunSide); });
+byId('go-main-menu').addEventListener('click', () => { byId('game-over-screen').style.display = 'none'; updateCornerRightIconForTitle(true); resetGame(); gameState = 'title'; updateGameModeButton(); enterTown(true); });  // true = start inside the house
 byId('music-slider').addEventListener('input', e => { userSettings.musicVol = parseFloat(e.target.value); storage.set('ls_music', userSettings.musicVol); if (musicGainMaster) musicGainMaster.gain.value = userSettings.musicVol; initAudio(); });
 byId('sfx-slider').addEventListener('input', e => { userSettings.sfxVol = parseFloat(e.target.value); storage.set('ls_sfx', userSettings.sfxVol); playSFX('click'); initAudio(); });
 byId('controls-toggle').addEventListener('click', e => { userSettings.invert = !userSettings.invert; storage.set('ls_invert', userSettings.invert); syncSettingsUI(); });
